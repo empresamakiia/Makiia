@@ -1,8 +1,9 @@
-﻿from pydantic_settings import BaseSettings, SettingsConfigDict
+﻿from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """ConfiguraÃ§Ãµes centralizadas da aplicaÃ§Ã£o."""
+    """Configurações centralizadas da aplicação."""
 
     APP_NAME: str = "Makiia Backend"
     APP_VERSION: str = "0.1.0"
@@ -10,10 +11,12 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "uploads"
     database_url: str
 
-    # AutenticaÃ§Ã£o / JWT
-    SECRET_KEY: str = "troque-esta-chave"
+    # Autenticação / JWT
+    # Obrigatória: sem ela o servidor não sobe. Isso evita subir em produção
+    # assinando tokens com uma chave conhecida publicamente.
+    SECRET_KEY: str = Field(min_length=32)
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 8  # 8 horas, uma jornada de trabalho
 
     # Login com Google
     GOOGLE_CLIENT_ID: str = ""
