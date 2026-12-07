@@ -1,10 +1,11 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.database.session import SessionLocal
 from app.dependencias import get_usuario_logado
+from app.erros import nao_encontrado
 from app.models.projetos import Projeto
 from app.models.usuarios import Usuario
 from app.schemas.projetos import ProjetoCreate, ProjetoRead, ProjetoUpdate
@@ -25,14 +26,21 @@ def _obter_projeto_do_usuario(
 ) -> Projeto:
     """Busca o projeto e confere se pertence ao usuário logado."""
     projeto = db.query(Projeto).filter(Projeto.id_projeto == id_projeto).first()
-    if not projeto:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado")
-    if projeto.id_usuario != usuario_logado.id_usuario:
-        raise HTTPException(status_code=403, detail="Este projeto não pertence a você")
+    if not projeto or projeto.id_usuario != usuario_logado.id_usuario:
+        raise nao_encontrado("Projeto")
     return projeto
 
 
-@router.post("/", response_model=ProjetoRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=ProjetoRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Cria um projeto para o usuário autenticado",
+    description=(
+        "O dono do projeto é sempre o usuário do token — `id_usuario` não é aceito no corpo. "
+        "Sucesso responde **201** com o projeto criado."
+    ),
+)
 def criar_projeto(
     dados: ProjetoCreate,
     usuario_logado: Usuario = Depends(get_usuario_logado),
@@ -50,7 +58,15 @@ def criar_projeto(
     return novo
 
 
-@router.get("/", response_model=List[ProjetoRead])
+@router.get(
+    "/",
+    response_model=List[ProjetoRead],
+    summary="Lista os projetos do usuário autenticado",
+    description=(
+        "Devolve apenas os projetos do dono do token, ordenados por `id_projeto`. "
+        "Projetos de outros usuários não aparecem, mesmo que existam."
+    ),
+)
 def listar_projetos(
     usuario_logado: Usuario = Depends(get_usuario_logado),
     db: Session = Depends(get_db),
@@ -64,7 +80,15 @@ def listar_projetos(
     )
 
 
-@router.get("/{id_projeto}", response_model=ProjetoRead)
+@router.get(
+    "/{id_projeto}",
+    response_model=ProjetoRead,
+    summary="Obtém um projeto do usuário autenticado",
+    description=(
+        "Busca o projeto pelo `id_projeto`. "
+        "Responde **404** se não existir ou se pertencer a outro usuário."
+    ),
+)
 def obter_projeto(
     id_projeto: int,
     usuario_logado: Usuario = Depends(get_usuario_logado),
@@ -73,7 +97,16 @@ def obter_projeto(
     return _obter_projeto_do_usuario(db, id_projeto, usuario_logado)
 
 
-@router.put("/{id_projeto}", response_model=ProjetoRead)
+@router.put(
+    "/{id_projeto}",
+    response_model=ProjetoRead,
+    summary="Atualiza um projeto do usuário autenticado",
+    description=(
+        "Altera apenas os campos enviados (`nome`, `descricao`, `status`); "
+        "os omitidos ficam como estão. "
+        "Responde **404** se não existir ou se pertencer a outro usuário."
+    ),
+)
 def atualizar_projeto(
     id_projeto: int,
     dados: ProjetoUpdate,
@@ -95,7 +128,16 @@ def atualizar_projeto(
     return projeto
 
 
-@router.delete("/{id_projeto}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{id_projeto}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove um projeto do usuário autenticado",
+    description=(
+        "Exclui o projeto definitivamente. "
+        "Sucesso responde **204** sem corpo. "
+        "Responde **404** se não existir ou se pertencer a outro usuário."
+    ),
+)
 def deletar_projeto(
     id_projeto: int,
     usuario_logado: Usuario = Depends(get_usuario_logado),

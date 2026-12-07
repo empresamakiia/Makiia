@@ -1,11 +1,12 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from sqlalchemy import func
 from app.database.session import SessionLocal
 from app.dependencias import get_usuario_logado
+from app.erros import nao_encontrado
 from app.models.conversas import Conversa
 from app.models.mensagens import Mensagem
 from app.models.projetos import Projeto
@@ -43,7 +44,7 @@ def _obter_conversa_do_dono(db: Session, id_conversa: int, usuario: Usuario) -> 
         .first()
     )
     if not conversa:
-        raise HTTPException(status_code=404, detail="Conversa não encontrada")
+        raise nao_encontrado("Conversa")
     return conversa
 
 
@@ -60,10 +61,21 @@ def _confere_projeto_do_dono(db: Session, id_projeto: int | None, usuario: Usuar
         .first()
     )
     if not projeto:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado")
+        raise nao_encontrado("Projeto")
 
 
-@router.post("", response_model=ConversaRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=ConversaRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Cria uma conversa para o usuário autenticado",
+    description=(
+        "A conversa nasce vinculada ao usuário do token. "
+        "Se `id_projeto` for informado, o projeto precisa pertencer ao mesmo usuário, "
+        "caso contrário responde **404**. "
+        "Sucesso responde **201** com a conversa criada."
+    ),
+)
 def criar_conversa(
     dados: ConversaCreate,
     db: Session = Depends(get_db),
@@ -81,7 +93,15 @@ def criar_conversa(
     return conversa
 
 
-@router.get("", response_model=List[ConversaRead])
+@router.get(
+    "",
+    response_model=List[ConversaRead],
+    summary="Lista as conversas do usuário autenticado",
+    description=(
+        "Devolve as conversas do dono do token, da mais recente para a mais antiga. "
+        "Aceita o filtro opcional `id_projeto` para trazer apenas as conversas de um projeto."
+    ),
+)
 def listar_conversas(
     id_projeto: int | None = None,
     db: Session = Depends(get_db),
@@ -94,7 +114,16 @@ def listar_conversas(
     return query.order_by(Conversa.data_atualizacao.desc()).all()
 
 
-@router.get("/{id_conversa}", response_model=ConversaDetalhe)
+@router.get(
+    "/{id_conversa}",
+    response_model=ConversaDetalhe,
+    summary="Obtém uma conversa com todas as mensagens",
+    description=(
+        "Devolve os dados da conversa junto com a lista completa de mensagens, "
+        "em ordem cronológica. "
+        "Conversa inexistente ou de outro usuário responde **404**."
+    ),
+)
 def obter_conversa(
     id_conversa: int,
     db: Session = Depends(get_db),
@@ -118,7 +147,18 @@ def obter_conversa(
     )
 
 
-@router.put("/{id_conversa}", response_model=ConversaRead)
+@router.put(
+    "/{id_conversa}",
+    response_model=ConversaRead,
+    summary="Renomeia a conversa e/ou move para outro projeto",
+    description=(
+        "Altera o `titulo` e/ou o `id_projeto` da conversa. "
+        "Os campos omitidos ficam como estão. "
+        "O projeto de destino precisa pertencer ao usuário do token, "
+        "caso contrário responde **404**. "
+        "Conversa inexistente ou de outro usuário responde **404**."
+    ),
+)
 def atualizar_conversa(
     id_conversa: int,
     dados: ConversaUpdate,
@@ -126,14 +166,29 @@ def atualizar_conversa(
     usuario: Usuario = Depends(get_usuario_logado),
 ):
     conversa = _obter_conversa_do_dono(db, id_conversa, usuario)
+
     if dados.titulo is not None:
         conversa.titulo = dados.titulo
+
+    if dados.id_projeto is not None:
+        _confere_projeto_do_dono(db, dados.id_projeto, usuario)
+        conversa.id_projeto = dados.id_projeto
+
     db.commit()
     db.refresh(conversa)
     return conversa
 
 
-@router.delete("/{id_conversa}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{id_conversa}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove uma conversa e suas mensagens",
+    description=(
+        "Exclui a conversa e todas as mensagens dela em cascata. "
+        "Sucesso responde **204** sem corpo. "
+        "Conversa inexistente ou de outro usuário responde **404**."
+    ),
+)
 def remover_conversa(
     id_conversa: int,
     db: Session = Depends(get_db),
@@ -149,6 +204,13 @@ def remover_conversa(
     "/{id_conversa}/mensagens",
     response_model=MensagemRead,
     status_code=status.HTTP_201_CREATED,
+    summary="Adiciona uma mensagem à conversa",
+    description=(
+        "Acrescenta uma mensagem com `papel` e `conteudo` no fim da conversa e "
+        "atualiza a data da conversa, para ela subir na lista de recentes. "
+        "Sucesso responde **201** com a mensagem criada. "
+        "Conversa inexistente ou de outro usuário responde **404**."
+    ),
 )
 def adicionar_mensagem(
     id_conversa: int,
