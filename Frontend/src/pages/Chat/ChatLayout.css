@@ -1,0 +1,968 @@
+/* =====================================================================
+   Layout do chat: grade, cabeçalho, mensagens, caixa de texto e brand kit.
+
+   Larguras da janela:
+   - acima de 1180px: barra lateral + conversa + brand kit fixo
+   - até 1180px: o brand kit vira gaveta à direita
+   - até 820px: a barra lateral também vira gaveta
+   Dentro da conversa valem container queries (largura do .mk-main), porque o
+   espaço muda quando o brand kit abre ou fecha.
+   ===================================================================== */
+
+.mk-shell {
+  --side-w: 258px;
+  --brand-w: 0px;
+  --column: 780px;
+  --gutter: 28px;
+  --text-soft: #a69db3;
+  --surface: #17121f;
+  --surface-hover: #221a2e;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  grid-template-columns: var(--side-w) minmax(0, 1fr) var(--brand-w);
+  transition: grid-template-columns 0.28s var(--ease);
+}
+
+.mk-shell.has-brand {
+  --brand-w: 300px;
+}
+
+.mk-main {
+  container: conversa / inline-size;
+}
+
+/* ---------- Botões redondos (menu, mais, áudio, fechar) ---------- */
+.mk-icon-action {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid #382e45;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.mk-icon-action:hover,
+.mk-icon-action[aria-expanded="true"] {
+  border-color: #6f52a3;
+  background: var(--surface-hover);
+}
+
+/* ---------- Cabeçalho ---------- */
+.mk-header {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 72px;
+  padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--stroke);
+  background: rgba(15, 10, 23, 0.72);
+  backdrop-filter: blur(16px);
+}
+
+.mk-head-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mk-head-title > div {
+  min-width: 0;
+}
+
+.mk-head-title strong,
+.mk-head-title small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mk-head-title strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.mk-head-title small {
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.mk-header-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.mk-head-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid #382e45;
+  border-radius: 999px;
+  background: transparent;
+  white-space: nowrap;
+}
+
+.mk-shell .mk-head-btn {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.mk-head-btn:hover {
+  border-color: #6f52a3;
+  background: var(--surface-hover);
+}
+
+/* Menu "mais": só aparece quando falta espaço para os botões */
+.mk-more {
+  position: relative;
+  display: none;
+}
+
+.mk-more-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid #443650;
+  border-radius: 14px;
+  background: #191320;
+  box-shadow: 0 18px 45px #000a;
+  animation: mk-pop 0.16s var(--ease) both;
+}
+
+.mk-more-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  text-align: left;
+}
+
+.mk-more-menu button:hover {
+  background: #2b2036;
+}
+
+.mk-menu-open {
+  display: none;
+}
+
+/* ---------- Mensagens ---------- */
+.mk-chat-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 var(--gutter);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #392d47 transparent;
+}
+
+/* Mesma largura e centro da caixa de texto, para as bordas alinharem */
+.mk-chat-content,
+.mk-composer-inner {
+  width: 100%;
+  max-width: var(--column);
+  margin: 0 auto;
+}
+
+.mk-chat-content {
+  padding: 32px 0 12px;
+}
+
+.mk-message {
+  margin-bottom: 28px;
+}
+
+.mk-message-user {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mk-user-bubble {
+  max-width: min(85%, 600px);
+  padding: 12px 17px;
+  border: 1px solid #43334f;
+  border-radius: 18px 18px 5px 18px;
+  background: #1d1627;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mk-answer {
+  margin: 12px 0 16px;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.mk-answer:first-child {
+  margin-top: 0;
+}
+
+/* ---------- Conversa nova ---------- */
+.mk-welcome {
+  width: 100%;
+  max-width: var(--column);
+  margin: auto;
+  padding: 32px 0;
+  animation: mk-rise 0.35s var(--ease) both;
+}
+
+.mk-welcome h1 {
+  max-width: 18em;
+  font-size: clamp(22px, 4.2cqi, 32px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.mk-welcome p {
+  margin-top: 10px;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.mk-welcome p strong {
+  color: #efe9f7;
+  font-weight: 600;
+}
+
+.mk-starters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.mk-starters button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 12px 16px;
+  border: 1px solid #2f2639;
+  border-radius: 16px;
+  background: #130f1acc;
+  text-align: left;
+}
+
+.mk-starters button:hover {
+  border-color: #6f52a3;
+  background: var(--surface-hover);
+}
+
+.mk-starters svg {
+  flex: none;
+  color: #b08cff;
+}
+
+.mk-starters strong,
+.mk-starters small {
+  display: block;
+}
+
+.mk-starters strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.mk-starters small {
+  margin-top: 3px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+/* ---------- Caixa de texto ---------- */
+.mk-composer-wrap {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  padding: 8px var(--gutter) calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+.mk-quick-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mk-quick-actions button {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid #332b3d;
+  border-radius: 999px;
+  background: var(--surface);
+  white-space: nowrap;
+}
+
+.mk-shell .mk-quick-actions button {
+  color: #d8d0e2;
+  font-size: 12px;
+}
+
+.mk-quick-actions button:hover {
+  border-color: #6f52a3;
+  background: var(--surface-hover);
+}
+
+.mk-composer {
+  padding: 14px 14px 12px;
+  border: 1px solid #4d3a63;
+  border-radius: 22px;
+  background: #130f1b;
+  box-shadow: 0 15px 45px #0005;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mk-composer:focus-within {
+  border-color: #8862bc;
+  box-shadow: 0 0 0 3px #8660bf1f, 0 15px 45px #0005;
+}
+
+.mk-shell .mk-composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  max-height: 180px;
+  padding: 0 6px;
+  border: 0;
+  outline: 0; /* o foco aparece na borda da caixa inteira */
+  background: transparent;
+  color: #fff;
+  font-size: 14px;
+  line-height: 24px;
+  resize: none;
+  scrollbar-width: thin;
+  scrollbar-color: #392d47 transparent;
+}
+
+.mk-composer textarea::placeholder {
+  color: #9a8fa8;
+}
+
+.mk-compose-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mk-tools-anchor {
+  position: relative;
+  flex: none;
+}
+
+.mk-tools-anchor .mk-tools-menu {
+  bottom: calc(100% + 10px);
+  left: -2px;
+  animation: mk-pop 0.16s var(--ease) both;
+}
+
+/* Os formatos rolam na horizontal em vez de sumir quando falta espaço */
+.mk-compose-pills {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 18px 2px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+}
+
+.mk-compose-pills::-webkit-scrollbar,
+.mk-quick-actions::-webkit-scrollbar {
+  display: none;
+}
+
+.mk-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid #322a3c;
+  border-radius: 999px;
+  background: transparent;
+  white-space: nowrap;
+}
+
+.mk-shell .mk-pill {
+  color: #a89eb5;
+  font-size: 12px;
+}
+
+.mk-shell .mk-pill:hover {
+  border-color: #6f52a3;
+  color: #fff;
+}
+
+.mk-shell .mk-pill.active {
+  border-color: #8346fe;
+  background: #241833;
+  color: #fff;
+}
+
+.mk-compose-separator {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  background: #3d3149;
+}
+
+.mk-composer-right {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.mk-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #c83272, #ff8747);
+}
+
+.mk-send:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.mk-send:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.mk-shell .mk-send:disabled {
+  background: #2a2233;
+  color: #7f738d;
+  cursor: not-allowed;
+}
+
+.mk-disclaimer {
+  margin-top: 10px;
+  color: #8f849b;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* ---------- Brand kit ---------- */
+.mk-shell .mk-side-tools button:hover,
+.mk-shell .mk-side-tools button[aria-pressed="true"] {
+  border-color: #4a365e;
+  background: #231a30;
+  color: #f2eef7;
+}
+
+.mk-brandkit {
+  min-width: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--stroke);
+  background: linear-gradient(160deg, #170c1a, #0e0a12 70%);
+  visibility: hidden;
+  transition: visibility 0.28s, transform 0.28s var(--ease);
+}
+
+.mk-brandkit.is-open {
+  visibility: visible;
+}
+
+/* Largura fixa por dentro: o conteúdo não se espreme enquanto o painel abre */
+.mk-brandkit-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 299px;
+  height: 100%;
+  padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #3a3047 transparent;
+}
+
+.mk-brandkit-inner > * {
+  flex: none;
+}
+
+.mk-brand-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 72px;
+  margin-bottom: -12px;
+  background: linear-gradient(#150c19 75%, transparent);
+}
+
+.mk-brand-head strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mk-brand-head .mk-demo-tag {
+  font-size: 10.5px;
+}
+
+.mk-brand-head .mk-icon-action {
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+}
+
+.mk-brand-hero {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 18px 0;
+  overflow: hidden;
+  border: 1px solid #3a2c46;
+  border-radius: 18px;
+  background: radial-gradient(circle at 12% 0, #3a2270, transparent 62%), #130d1c;
+}
+
+.mk-brand-hero > span {
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.mk-brand-strip {
+  display: flex;
+  grid-column: 1 / -1;
+  height: 8px;
+  margin: 8px -18px 0;
+}
+
+.mk-brand-strip i {
+  flex: 1;
+}
+
+.mk-brand-strip i:first-child {
+  flex: 2.4;
+}
+
+.mk-brand-card {
+  padding: 16px;
+  border: 1px solid #2f2639;
+  border-radius: 18px;
+  background: #1813209c;
+}
+
+.mk-brand-card h3 {
+  margin-bottom: 14px;
+  color: #d9d1e3;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mk-brand-colors,
+.mk-versions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+
+.mk-brand-colors button,
+.mk-versions button {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+}
+
+.mk-swatch,
+.mk-versions button > span {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #ffffff1c;
+  color: #fff;
+  transition: transform 0.2s var(--ease);
+}
+
+.mk-brand-colors button:hover .mk-swatch,
+.mk-versions button:hover > span {
+  transform: translateY(-2px);
+}
+
+.mk-swatch svg,
+.mk-versions svg {
+  filter: drop-shadow(0 1px 3px #000a);
+}
+
+.mk-brand-colors strong,
+.mk-brand-colors small,
+.mk-versions small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mk-brand-colors strong {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.mk-brand-colors small,
+.mk-versions small {
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: 11px;
+}
+
+.mk-versions button > span {
+  height: 58px;
+}
+
+.mk-versions img {
+  filter: brightness(0) invert(1);
+}
+
+.mk-versions small {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.mk-font-row {
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  font-size: 13px;
+}
+
+.mk-font-row + .mk-font-row,
+.mk-tone li + li {
+  border-top: 1px solid #2a2233;
+}
+
+.mk-font-sample {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.mk-font-row small,
+.mk-tone small {
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.mk-tone {
+  list-style: none;
+}
+
+.mk-tone li {
+  padding: 9px 0;
+}
+
+.mk-tone li:first-child,
+.mk-brand-card h3 + .mk-font-row {
+  padding-top: 0;
+}
+
+.mk-font-row:last-child,
+.mk-tone li:last-child {
+  padding-bottom: 0;
+}
+
+.mk-tone strong,
+.mk-tone small {
+  display: block;
+}
+
+.mk-tone strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mk-tone small {
+  margin-top: 3px;
+}
+
+/* ---------- Avisos e fundo das gavetas ---------- */
+.mk-toast {
+  position: fixed;
+  top: 88px;
+  left: 50%;
+  z-index: 200;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 11px 18px;
+  border: 1px solid #6a4a9c;
+  border-radius: 14px;
+  background: #251a33;
+  box-shadow: 0 15px 40px #0009;
+  font-size: 13px;
+  line-height: 1.45;
+  transform: translateX(-50%);
+  animation: mk-toast-in 0.24s var(--ease) both;
+}
+
+.mk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  border: 0;
+  background: #05030ab3;
+  animation: mk-fade 0.2s ease both;
+}
+
+@keyframes mk-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mk-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@keyframes mk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes mk-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+/* ---------- Largura da conversa ---------- */
+@container conversa (max-width: 760px) {
+  .mk-head-btn {
+    width: 38px;
+    padding: 0;
+  }
+
+  .mk-head-btn span {
+    display: none;
+  }
+}
+
+@container conversa (max-width: 560px) {
+  .mk-header-actions > .mk-head-btn {
+    display: none;
+  }
+
+  .mk-more {
+    display: block;
+  }
+
+  /* Só o ícone: o nome da IA continua no aria-label e no catálogo */
+  .mk-shell .ai-trigger {
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .ai-trigger-name,
+  .ai-trigger-chevron {
+    display: none;
+  }
+
+  .mk-starters {
+    gap: 8px;
+    margin-top: 22px;
+  }
+
+  .mk-starters button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  /* "Plugins" já está no menu "+"; o espaço fica para os formatos */
+  .mk-compose-separator,
+  .mk-plugin-shortcut {
+    display: none;
+  }
+}
+
+/* ---------- Brand kit em gaveta ---------- */
+@media (max-width: 1180px) {
+  .mk-shell {
+    --side-w: 244px;
+    --gutter: 20px;
+    grid-template-columns: var(--side-w) minmax(0, 1fr);
+  }
+
+  .mk-brandkit {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 55;
+    width: min(300px, 88vw);
+    box-shadow: -15px 0 50px #000a;
+    transform: translateX(100%);
+  }
+
+  .mk-brandkit.is-open {
+    transform: none;
+  }
+
+  .mk-brandkit-inner {
+    width: 100%;
+  }
+}
+
+/* ---------- Barra lateral em gaveta ---------- */
+@media (max-width: 820px) {
+  .mk-shell {
+    --gutter: 16px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mk-shell > .mk-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 55;
+    width: min(290px, 86vw);
+    height: auto;
+    box-shadow: 15px 0 50px #000a;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: visibility 0.28s, transform 0.28s var(--ease);
+  }
+
+  .mk-shell > .mk-sidebar.is-open {
+    visibility: visible;
+    transform: none;
+  }
+
+  .mk-menu-open {
+    display: grid;
+  }
+
+  .mk-header {
+    gap: 10px;
+    height: 64px;
+  }
+
+  .mk-brand-head {
+    height: 64px;
+  }
+
+  .mk-icon-action,
+  .mk-send {
+    width: 40px;
+    height: 40px;
+  }
+
+  .mk-chat-content {
+    padding-top: 22px;
+  }
+
+  .mk-message {
+    margin-bottom: 22px;
+  }
+
+  .mk-toast {
+    top: 76px;
+  }
+
+  /* 16px evita o zoom automático do iOS ao focar o campo */
+  .mk-shell .mk-composer textarea,
+  .mk-shell .mk-search input {
+    font-size: 16px;
+  }
+}
+
+/* Telas baixas (notebook pequeno, celular deitado) */
+@media (max-height: 620px) {
+  .mk-header {
+    height: 56px;
+  }
+
+  .mk-welcome {
+    padding: 14px 0;
+  }
+
+  .mk-starters {
+    margin-top: 16px;
+  }
+
+  .mk-starters button {
+    min-height: 54px;
+    padding-block: 8px;
+  }
+
+  .mk-disclaimer {
+    display: none;
+  }
+
+  .mk-shell .mk-composer textarea {
+    min-height: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .mk-shell,
+  .mk-shell * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .mk-chat-scroll {
+    display: block;
+    overflow: visible;
+  }
+}

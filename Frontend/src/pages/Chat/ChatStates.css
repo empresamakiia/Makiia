@@ -120,3 +120,75 @@
         opacity: 0.8;
     }
 }
+
+/* Barra lateral: projetos reais e filtro de conversas */
+.mk-side-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mk-side-title .mk-side-add {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid #302a3a;
+    border-radius: 7px;
+    background: #18141f;
+    color: #a79cb4;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.mk-side-title .mk-side-add:hover {
+    border-color: #4a365e;
+    background: #231a30;
+    color: #f2eef7;
+}
+
+.mk-side-title .mk-side-add:focus-visible,
+.mk-recents .mk-side-title .mk-side-clear:focus-visible {
+    outline: 2px solid #8d7cff;
+    outline-offset: 2px;
+}
+
+.mk-project-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mk-side-note {
+    display: block;
+    padding: 4px 12px;
+    color: #7f7988;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.mk-side-note a {
+    color: #8d7cff;
+    text-decoration: none;
+}
+
+.mk-side-note a:hover {
+    color: #b597ff;
+    text-decoration: underline;
+}
+
+/* Mais específico que .mk-recents button, que ocupa a linha toda */
+.mk-recents .mk-side-title .mk-side-clear {
+    width: auto;
+    padding: 0;
+    background: none;
+    color: #8d7cff;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.mk-recents .mk-side-title .mk-side-clear:hover {
+    background: none;
+    color: #b597ff;
+    text-decoration: underline;
+}
