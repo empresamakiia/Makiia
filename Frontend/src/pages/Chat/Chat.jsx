@@ -4,6 +4,8 @@ import "./Chat.css";
 import AiPicker from "./AiPicker";
 import ConversationList from "./ConversationList";
 import { sortByRecent } from "./conversationGroups";
+import "./ChatStates.css";
+import { generateReply, isAiMock } from "../../services/aiChat";
 import Logo from "../../components/Logo/Logo.jsx";
 import { getToken } from "../../services/auth";
 import { listConversations, getConversation, createConversation, updateConversation, deleteConversation, addMessage } from "../../services/conversations";
@@ -318,7 +320,12 @@ export default function Chat() {
   const activeRequest = useRef(0);
   // ?c=<id> na URL mantém a conversa aberta ao recarregar a página ou compartilhar o link.
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialConversationId = useRef(Number(searchParams.get("c")) || null);
+  const initialConversationId = useRef(Number(searchParams.get("c"))
+    || null);
+  // Conversa aberta "agora", para descartar respostas que chegam depois de trocar de conversa.
+  const activeConversationRef = useRef(null);
+  const replyAbort = useRef(null);
+  useEffect(() => { activeConversationRef.current = activeConversationId; }, [activeConversationId]);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [dialog, setDialog] = useState(null);
@@ -405,6 +412,7 @@ export default function Chat() {
   }
   /** Volta o chat para o estado de "nova conversa" (sem nada aberto). */
   function resetActiveConversation() {
+    replyAbort.current?.abort();
     ++activeRequest.current;
     setActiveConversationId(null);
     setActiveProject("Nova conversa");
@@ -427,6 +435,7 @@ export default function Chat() {
       setMobileMenu(false);
       return;
     }
+    replyAbort.current?.abort();
     const request = ++activeRequest.current;
     setHistoryLoading(true);
     try {
@@ -496,11 +505,54 @@ export default function Chat() {
     if (activeConversationId === conversa.id_conversa) resetActiveConversation();
     setNotice("Conversa excluída.");
   }
+  /** Pede a resposta da IA para a conversa e mostra o resultado (ou o erro) na tela. */
+  async function requestReply(conversationId, text) {
+    const controller = new AbortController();
+    replyAbort.current = controller;
+    try {
+      const reply = await generateReply({
+        conversationId,
+        text,
+        modelId: selectedModel,
+        token: getToken(),
+        signal: controller.signal,
+      });
+      if (activeConversationRef.current !== conversationId) return; // usuário trocou de conversa
+      setMessages(old => [...old, { role: "assistant", text: reply.text, id: reply.id, mock: isAiMock }]);
+      setConversations(old => sortByRecent(old.map(c =>
+        c.id_conversa === conversationId ? { ...c, data_atualizacao: new Date().toISOString() } : c)));
+    } catch (error) {
+      if (controller.signal.aborted || activeConversationRef.current !== conversationId) return;
+      if (handleSessionError(error)) return;
+      setMessages(old => [...old, {
+        role: "error",
+        text: error.message,
+        retryable: error.retryable !== false,
+        retryText: text,
+        conversationId,
+      }]);
+    } finally {
+      if (replyAbort.current === controller) replyAbort.current = null;
+    }
+  }
+
+  /** Botão "Tentar novamente" da mensagem de erro. */
+  async function retryReply(errorMessage) {
+    if (loading) return;
+    setMessages(old => old.filter(m => m !== errorMessage));
+    setLoading(true);
+    try {
+      await requestReply(errorMessage.conversationId, errorMessage.retryText);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   const sendMessage = async (content = draft) => {
     const text = content.trim();
     if (!text || loading || historyLoading) return;
     if (!getToken()) {
-      setNotice("Entre na sua conta para salvar suas mensagens.");
+      setNotice("Entre na sua conta para conversar com a IA.");
       return;
     }
     setLoading(true);
@@ -509,6 +561,7 @@ export default function Chat() {
       if (!id) {
         const created = await createConversation({ titulo: text.slice(0, 80) }, getToken());
         id = created.id_conversa;
+        activeConversationRef.current = id;
         setActiveConversationId(id);
         setActiveProject(created.titulo);
         setConversations(old => [created, ...old]);
@@ -524,11 +577,11 @@ export default function Chat() {
       const saved = await addMessage(id, { papel: "usuario", conteudo: text }, getToken());
       setMessages(old => [...old, { role: "user", text: saved.conteudo, id: saved.id_mensagem }]);
       setDraft("");
-      setConversations(old => old.map(c => c.id_conversa === id ? { ...c, data_atualizacao: new Date().toISOString() } : c)
-        .sort((a, b) => new Date(b.data_atualizacao) - new Date(a.data_atualizacao)));
-      setNotice("Mensagem salva. As respostas das IAs ainda não estão conectadas.");
+      setConversations(old => sortByRecent(old.map(c =>
+        c.id_conversa === id ? { ...c, data_atualizacao: new Date().toISOString() } : c)));
+      await requestReply(id, text);
     } catch (error) {
-      if (!handleSessionError(error)) setNotice(`Não foi possível salvar: ${error.message}`);
+      if (!handleSessionError(error)) setNotice(`Não foi possível enviar: ${error.message}`);
     } finally {
       setLoading(false);
     }
@@ -743,13 +796,27 @@ export default function Chat() {
               <div key={index} className={`mk-message mk-message-${msg.role}`}>
                 {msg.role === "user" ? (
                   <div className="mk-user-bubble">{msg.text}</div>
+                ) : msg.role === "error" ? (
+                  <div className="mk-ai-error" role="alert">
+                    <span><strong>Não foi possível responder.</strong> {msg.text}</span>
+                    {msg.retryable && (
+                      <button type="button" disabled={loading} onClick={() => retryReply(msg)}>
+                        Tentar novamente
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <div className="mk-assistant-block">
-                    <div className="mk-thought">
-                      <span className="mk-orange-dot" /> Esculpiu por{" "}
-                      {msg.type === "logos" ? 9 : 14} segundos <span>⌄</span>
-                    </div>
-                    <p className="mk-answer">{msg.text}</p>
+                    {msg.type && (
+                      <div className="mk-thought">
+                        <span className="mk-orange-dot" /> Esculpiu por{" "}
+                        {msg.type === "logos" ? 9 : 14} segundos <span>⌄</span>
+                      </div>
+                    )}
+                    <p className="mk-answer mk-answer-text">
+                      {msg.text}
+                      {msg.mock && <span className="mk-mock-tag">simulada</span>}
+                    </p>
                     {msg.type === "logos" && (
                       <>
                         <div className="mk-logo-grid">
@@ -846,9 +913,12 @@ export default function Chat() {
               </div>
             ))}
             {loading && (
-              <p className="mk-loading">
-                Preparando resposta de demonstração...
-              </p>
+              <div className="mk-message mk-message-assistant">
+                <div className="mk-typing" role="status" aria-live="polite">
+                  <span className="mk-typing-dots"><span /><span /><span /></span>
+                  Makiia está pensando...
+                </div>
+              </div>
             )}
             <div ref={chatEnd} />
           </div>
@@ -965,7 +1035,9 @@ export default function Chat() {
             </div>
           </form>
           <p className="mk-disclaimer">
-            "Prévia de interface: as IAs do catálogo ainda não estão conectadas."
+            {isAiMock
+              ? "Modo de teste: as respostas são simuladas até a IA ser conectada."
+              : "A Makiia pode cometer erros. Revise o conteúdo antes de publicar."}
           </p>
         </div>
       </main>
