@@ -1,0 +1,263 @@
+/* Lista de conversas da barra lateral (ConversationList.jsx).
+   Segue as cores da sidebar do Chat.css. */
+
+.mk-conv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.mk-conv-empty {
+    display: block;
+    padding: 4px 12px;
+    color: #7f7988;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* Neutraliza regras globais de section/h3/ul de outras páginas do site */
+.mk-recents .mk-conv-group {
+    margin: 0;
+    padding: 0;
+    min-height: 0;
+    background: none;
+    border: 0;
+}
+
+.mk-conv-group ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mk-recents .mk-conv-group-title {
+    margin: 0 12px 6px;
+    padding: 0;
+    line-height: 1.4;
+    color: #6f6978;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.mk-conv-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.mk-conv-item:hover {
+    background: #1b1822;
+}
+
+.mk-conv-item.is-active {
+    background: linear-gradient(90deg, #241a32, #1c1721);
+    border-color: #3d304b;
+}
+
+/* O seletor .mk-recents button do Chat.css deixa todos os botões com largura total;
+   estes ajustes restauram o layout da lista. */
+.mk-recents .mk-conv-open {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    border: 0;
+    background: transparent;
+    color: #a7a1b0;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.mk-recents .mk-conv-open:hover {
+    background: transparent;
+}
+
+.mk-conv-item.is-active .mk-conv-open {
+    color: #f2eef7;
+}
+
+.mk-conv-actions {
+    display: flex;
+    gap: 2px;
+    padding-right: 6px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.mk-conv-item:hover .mk-conv-actions,
+.mk-conv-item:focus-within .mk-conv-actions,
+.mk-conv-item.is-active .mk-conv-actions {
+    opacity: 1;
+}
+
+.mk-recents .mk-conv-icon {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #8d8697;
+    cursor: pointer;
+}
+
+.mk-recents .mk-conv-icon:hover {
+    background: #2a2532;
+    color: #f2eef7;
+}
+
+.mk-recents .mk-conv-icon.is-danger:hover {
+    background: rgba(239, 68, 96, 0.16);
+    color: #ff7a90;
+}
+
+.mk-conv-icon svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Renomear */
+.mk-conv-edit {
+    flex: 1;
+    padding: 3px;
+}
+
+.mk-conv-edit input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 9px;
+    border: 1px solid #633afa;
+    border-radius: 8px;
+    background: #121017;
+    color: #f2eef7;
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(99, 58, 250, 0.22);
+}
+
+/* Confirmar exclusão */
+.mk-conv-item.is-confirming {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+    background: rgba(239, 68, 96, 0.08);
+    border-color: rgba(239, 68, 96, 0.35);
+}
+
+.mk-conv-confirm-text {
+    color: #e9e4ef;
+    font-size: 12.5px;
+}
+
+.mk-conv-confirm-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.mk-recents .mk-conv-btn-danger,
+.mk-recents .mk-conv-btn-ghost {
+    width: auto;
+    flex: 1;
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+}
+
+.mk-recents .mk-conv-btn-danger {
+    border: 0;
+    background: #e0445e;
+    color: #fff;
+}
+
+.mk-recents .mk-conv-btn-danger:hover {
+    background: #f0546e;
+}
+
+.mk-recents .mk-conv-btn-ghost {
+    border: 1px solid #3a3442;
+    background: transparent;
+    color: #c9c3d1;
+}
+
+.mk-recents .mk-conv-btn-ghost:hover {
+    background: #221e29;
+}
+
+.mk-recents button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+/* Carregando */
+.mk-conv-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 12px;
+}
+
+.mk-conv-skeleton span {
+    height: 12px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #1b1822 0%, #2a2532 50%, #1b1822 100%);
+    background-size: 200% 100%;
+    animation: mk-conv-shimmer 1.2s linear infinite;
+}
+
+.mk-conv-skeleton span:nth-child(2) {
+    width: 80%;
+}
+
+.mk-conv-skeleton span:nth-child(3) {
+    width: 60%;
+}
+
+@keyframes mk-conv-shimmer {
+    from {
+        background-position: 200% 0;
+    }
+
+    to {
+        background-position: -200% 0;
+    }
+}
+
+/* Telas de toque não têm hover: os botões ficam sempre visíveis */
+@media (hover: none) {
+    .mk-conv-actions {
+        opacity: 1;
+    }
+
+    .mk-recents .mk-conv-icon {
+        width: 34px;
+        height: 34px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mk-conv-skeleton span {
+        animation: none;
+    }
+}
