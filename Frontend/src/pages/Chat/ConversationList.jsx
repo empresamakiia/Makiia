@@ -14,6 +14,7 @@ const MAX_TITLE = 255;
  * - search: texto da busca da barra lateral
  * - loading: true enquanto o histórico carrega
  * - loggedIn: se há sessão
+ * - emptyText: aviso quando a lista está vazia (ex.: projeto sem conversas)
  * - onOpen(id), onRename(conversa, titulo) e onDelete(conversa): ações; as duas últimas são async
  */
 export default function ConversationList({
@@ -22,6 +23,7 @@ export default function ConversationList({
     search = "",
     loading = false,
     loggedIn = false,
+    emptyText = "Nenhuma conversa ainda. Envie uma mensagem para começar.",
     onOpen,
     onRename,
     onDelete,
@@ -96,7 +98,7 @@ export default function ConversationList({
             )}
 
             {!loading && conversations.length === 0 && (
-                <small className="mk-conv-empty">Nenhuma conversa ainda. Envie uma mensagem para começar.</small>
+                <small className="mk-conv-empty">{emptyText}</small>
             )}
 
             {conversations.length > 0 && groups.length === 0 && (

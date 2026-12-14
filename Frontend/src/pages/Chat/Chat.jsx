@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState, useCallback } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback, useSyncExternalStore } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import "./Chat.css";
+import "./ChatLayout.css";
 import AiPicker from "./AiPicker";
+import AppIcon from "./AppIcon";
+import BrandKit from "./BrandKit";
+import ChatWelcome from "./ChatWelcome";
 import ConversationList from "./ConversationList";
 import { sortByRecent } from "./conversationGroups";
 import "./ChatStates.css";
@@ -9,6 +13,7 @@ import { generateReply, isAiMock } from "../../services/aiChat";
 import Logo from "../../components/Logo/Logo.jsx";
 import { getToken } from "../../services/auth";
 import { listConversations, getConversation, createConversation, updateConversation, deleteConversation, addMessage } from "../../services/conversations";
+import { listProjects } from "../../services/projects";
 const initialMessages = [
   {
     role: "user",
@@ -47,6 +52,20 @@ const quickActions = [
   "Sugerir slogan",
   "Deixar mais minimalista",
 ];
+// Dica da caixa de texto conforme o formato escolhido.
+const modePlaceholders = {
+  Logo: "Descreva o logo que você imagina",
+  Cartaz: "Descreva o cartaz: tema, data e chamada",
+  Post: "Sobre o que é o post?",
+  Identidade: "Conte sobre a marca e o que ela deve transmitir",
+};
+// Acima desta largura o brand kit fica fixo ao lado do chat (ver ChatLayout.css).
+const WIDE_QUERY = "(min-width: 1181px)";
+const subscribeWide = (callback) => {
+  const media = window.matchMedia(WIDE_QUERY);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+};
 const toolOptions = [
   {
     id: "arquivo",
@@ -185,131 +204,20 @@ function downloadFile(filename, blob) {
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function AppIcon({ name, size = 17 }) {
-  const common = {
-    width: size,
-    height: size,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.7,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    "aria-hidden": true,
-  };
-  const paths = {
-    plus: <path d="M12 5v14M5 12h14" />,
-    download: (
-      <>
-        <path d="M12 3v12m-4-4 4 4 4-4" />
-        <path d="M4 17v3h16v-3" />
-      </>
-    ),
-    send: (
-      <>
-        <path d="m12 19 0-14m-6 6 6-6 6 6" />
-      </>
-    ),
-    spark: (
-      <>
-        <path d="m12 2 2 7 7 3-7 2-2 8-3-8-7-2 7-3 3-7Z" />
-      </>
-    ),
-    refresh: (
-      <>
-        <path d="M20 11a8 8 0 1 1-2-5" />
-        <path d="M20 3v6h-6" />
-      </>
-    ),
-    grid: (
-      <>
-        <rect x="3" y="3" width="7" height="7" rx="1" />
-        <rect x="14" y="3" width="7" height="7" rx="1" />
-        <rect x="3" y="14" width="7" height="7" rx="1" />
-        <rect x="14" y="14" width="7" height="7" rx="1" />
-      </>
-    ),
-    palette: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <circle cx="8" cy="9" r="1" />
-        <circle cx="14" cy="7" r="1" />
-        <circle cx="18" cy="12" r="1" />
-        <path d="M12 21a3 3 0 0 1-2-5c1-1 3-1 4 0" />
-      </>
-    ),
-    menu: <path d="M4 7h16M4 12h16M4 17h16" />,
-    close: <path d="M5 5 19 19M19 5 5 19" />,
-    chevron: <path d="m6 9 6 6 6-6" />,
-    clip: (
-      <path d="m21 11.5-8.6 8.6a6 6 0 0 1-8.5-8.5L13 2.5a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8l8.3-8.3" />
-    ),
-    image: (
-      <>
-        <rect x="3" y="3" width="18" height="18" rx="3" />
-        <circle cx="8.5" cy="8.5" r="1.5" />
-        <path d="m21 16-5.5-5.5L5 21" />
-      </>
-    ),
-    mic: (
-      <>
-        <rect x="9" y="2" width="6" height="13" rx="3" />
-        <path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8" />
-      </>
-    ),
-    file: (
-      <>
-        <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" />
-        <path d="M13 2v7h7M8 14h8m-8 4h5" />
-      </>
-    ),
-    presentation: (
-      <>
-        <rect x="3" y="3" width="18" height="13" rx="2" />
-        <path d="M12 16v5m-5 0h10M7 8h10m-10 4h7" />
-      </>
-    ),
-    pen: (
-      <>
-        <path d="m4 20 5-1 11-11a3 3 0 0 0-4-4L5 15l-1 5Z" />
-        <path d="m14 6 4 4" />
-      </>
-    ),
-    plug: (
-      <>
-        <path d="M8 2v6m8-6v6M7 8h10v4a5 5 0 0 1-10 0V8Zm5 9v5" />
-      </>
-    ),
-    sliders: (
-      <>
-        <path d="M4 7h16M4 17h16" />
-        <circle cx="9" cy="7" r="2" fill="#161020" />
-        <circle cx="15" cy="17" r="2" fill="#161020" />
-      </>
-    ),
-    check: <path d="m5 12 4 4L19 6" />,
-    volume: (
-      <>
-        <path d="m3 9 4 0 5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12" />
-      </>
-    ),
-    sparkles: (
-      <>
-        <path d="m12 3 2.3 6.7L21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3L12 3Z" />
-        <path d="m19 2 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" />
-      </>
-    ),
-  };
-  return <svg {...common}>{paths[name]}</svg>;
-}
 export default function Chat() {
   const [messages, setMessages] = useState(() => readSession()?.token ? [] : initialMessages);
   const [selectedLogo, setSelectedLogo] = useState(0);
   const [format, setFormat] = useState("Feed");
   const [subtitle, setSubtitle] = useState("LANÇAMENTO");
   const [draft, setDraft] = useState("");
-  const [activeProject, setActiveProject] = useState("Identidade Braza");
-  const [brandOpen, setBrandOpen] = useState(false);
+  const [activeProject, setActiveProject] = useState(() => readSession()?.token ? "Nova conversa" : "Identidade Braza");
+  // No desktop o brand kit começa aberto; em telas menores é uma gaveta que começa fechada.
+  const isWide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE_QUERY).matches);
+  const [brandDocked, setBrandDocked] = useState(true);
+  const [brandDrawer, setBrandDrawer] = useState(false);
+  const brandOpen = isWide ? brandDocked : brandDrawer;
+  const setBrandOpen = isWide ? setBrandDocked : setBrandDrawer;
+  const [moreOpen, setMoreOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
@@ -322,6 +230,11 @@ export default function Chat() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialConversationId = useRef(Number(searchParams.get("c"))
     || null);
+  // ?projeto=<id> guarda o projeto selecionado. Vem da barra lateral ou do botão
+  // "Nova conversa" da tela de Projetos.
+  const projectFromUrl = Number(searchParams.get("projeto")) || null;
+  const [projects, setProjects] = useState([]);
+  const [projectsStatus, setProjectsStatus] = useState("loading"); // loading | ready | error
   // Conversa aberta "agora", para descartar respostas que chegam depois de trocar de conversa.
   const activeConversationRef = useRef(null);
   const replyAbort = useRef(null);
@@ -331,10 +244,17 @@ export default function Chat() {
   const [dialog, setDialog] = useState(null);
   const [selectedModel, setSelectedModel] = useState("gemini");
   const [session, setSession] = useState(readSession);
+  const loggedIn = Boolean(session?.token);
+  // Projeto que filtra "Recentes" e recebe as conversas novas. Se a lista já carregou
+  // e o id da URL não está nela (excluído ou de outra conta), é ignorado.
+  const selectedProjectId = loggedIn && projectFromUrl
+    && (projectsStatus !== "ready" || projects.some(p => p.id_projeto === projectFromUrl))
+    ? projectFromUrl : null;
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [selectedPlugins, setSelectedPlugins] = useState([]);
   const [demoMode, setDemoMode] = useState("Logo");
   const chatEnd = useRef(null);
+  const composerInput = useRef(null);
   const messageCount = useRef(0);
   // Usa a sessão criada pelo fluxo de login/cadastro, sem inventar usuário ou plano.
   useEffect(() => {
@@ -357,6 +277,37 @@ export default function Chat() {
       }
     }).catch(() => { });
     return () => controller.abort();
+  }, []);
+  // A caixa de texto cresce com o conteúdo (o limite está no CSS).
+  useLayoutEffect(() => {
+    const input = composerInput.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight}px`;
+  }, [draft]);
+  // Esc ou clique fora fecham os menus; Esc também fecha a janela e as gavetas.
+  useEffect(() => {
+    const closeMenus = () => {
+      setToolsOpen(false);
+      setAccountMenuOpen(false);
+      setMoreOpen(false);
+    };
+    const onPointer = (event) => {
+      if (!event.target.closest?.(".mk-tools-anchor, .mk-account-control, .mk-more")) closeMenus();
+    };
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      closeMenus();
+      setDialog(null);
+      setMobileMenu(false);
+      setBrandDrawer(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
   const handleModelOpen = useCallback((value) => {
     setModelOpen(value);
@@ -382,10 +333,26 @@ export default function Chat() {
     if (!session?.token) {
       setConversations([]);
       setActiveConversationId(null);
+      setProjects([]);
       return;
     }
     let cancelled = false;
     setHistoryLoading(true);
+    setProjectsStatus("loading");
+    // Carrega em paralelo: uma falha nos projetos não atrapalha o histórico.
+    listProjects(getToken())
+      .then(items => {
+        if (cancelled) return;
+        setProjects(items);
+        setProjectsStatus("ready");
+        if (projectFromUrl && !items.some(p => p.id_projeto === projectFromUrl))
+          setNotice("O projeto deste link não foi encontrado.");
+      })
+      .catch(error => {
+        if (cancelled) return;
+        setProjectsStatus("error");
+        handleSessionError(error);
+      });
     listConversations(session.token)
       .then(items => {
         if (cancelled) return;
@@ -398,17 +365,28 @@ export default function Chat() {
       .catch(error => { if (!cancelled && !handleSessionError(error)) setNotice(`Histórico: ${error.message}`); })
       .finally(() => { if (!cancelled) setHistoryLoading(false); });
     return () => { cancelled = true; };
-    // openConversation e handleSessionError não mudam o que este efeito precisa.
+    // openConversation, handleSessionError e projectFromUrl (só o valor inicial
+    // interessa) não mudam o que este efeito precisa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.token]);
-  /** Coloca ou tira ?c=<id> da URL sem criar uma entrada nova no histórico do navegador. */
+  /**
+   * Coloca ou tira um parâmetro da URL, mantendo os outros e sem criar uma entrada
+   * nova no histórico do navegador. Parte da URL atual, e não de `searchParams`,
+   * porque pode ser chamada depois de um await, quando aquele valor já está velho.
+   */
+  function setUrlParam(name, value) {
+    const next = new URLSearchParams(window.location.search);
+    if (value) next.set(name, String(value));
+    else next.delete(name);
+    setSearchParams(next, { replace: true });
+  }
+  /** ?c=<id>: conversa aberta. O ?projeto continua, para manter o filtro. */
   function syncConversationInUrl(id) {
-    setSearchParams(params => {
-      const next = new URLSearchParams(params);
-      if (id) next.set("c", String(id));
-      else next.delete("c");
-      return next;
-    }, { replace: true });
+    setUrlParam("c", id);
+  }
+  /** Seleciona o projeto (filtra "Recentes"); clicar de novo no mesmo limpa o filtro. */
+  function toggleProject(id) {
+    setUrlParam("projeto", id === selectedProjectId ? null : id);
   }
   /** Volta o chat para o estado de "nova conversa" (sem nada aberto). */
   function resetActiveConversation() {
@@ -559,7 +537,10 @@ export default function Chat() {
     try {
       let id = activeConversationId;
       if (!id) {
-        const created = await createConversation({ titulo: text.slice(0, 80) }, getToken());
+        const created = await createConversation(
+          { titulo: text.slice(0, 80), id_projeto: selectedProjectId || undefined },
+          getToken(),
+        );
         id = created.id_conversa;
         activeConversationRef.current = id;
         setActiveConversationId(id);
@@ -648,13 +629,45 @@ export default function Chat() {
     "Caramella · Lançamento",
     "Studio Aurora",
   ];
+  const projectTerm = search.trim().toLowerCase();
+  // A cor vem da posição na lista completa, para não mudar durante a busca.
+  const visibleProjects = projects
+    .map((project, i) => ({ ...project, dot: i % 3 }))
+    .filter(project => project.nome.toLowerCase().includes(projectTerm));
+  const visibleConversations = selectedProjectId
+    ? conversations.filter(c => c.id_projeto === selectedProjectId)
+    : conversations;
+  // Projeto da conversa aberta ou, numa conversa nova, o que vai recebê-la.
+  const currentProjectId = activeConversationId
+    ? conversations.find(c => c.id_conversa === activeConversationId)?.id_projeto
+    : selectedProjectId;
+  const currentProjectName = projects.find(p => p.id_projeto === currentProjectId)?.nome;
+  const headerSubtitle = loggedIn
+    ? (currentProjectName ? `Projeto: ${currentProjectName}` : "Sem projeto")
+    : "Cafeteria · logo, paleta e peças";
+  const openingConversation = historyLoading && messages.length === 0 && Boolean(searchParams.get("c"));
+  const showWelcome = messages.length === 0 && !activeConversationId && !loading && !openingConversation;
+  const shareLink = async () => {
+    setMoreOpen(false);
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setNotice("Link copiado.");
+    } catch {
+      setNotice("Não foi possível copiar o link.");
+    }
+  };
+  const pickStarter = (prompt) => {
+    setDraft(prompt);
+    composerInput.current?.focus();
+  };
   return (
-    <div className="mk-shell">
-      {mobileMenu && (
+    <div className={`mk-shell ${isWide && brandOpen ? "has-brand" : ""}`}>
+      {(mobileMenu || (!isWide && brandOpen)) && (
         <button
-          className="mk-mobile-backdrop"
-          aria-label="Fechar menu"
-          onClick={() => setMobileMenu(false)}
+          type="button"
+          className="mk-backdrop"
+          aria-label="Fechar painel"
+          onClick={() => { setMobileMenu(false); setBrandDrawer(false); }}
         />
       )}
       <aside className={`mk-sidebar ${mobileMenu ? "is-open" : ""}`}>
@@ -682,8 +695,47 @@ export default function Chat() {
         {/* Projetos e recentes rolam; topo (logo, nova conversa, busca) e rodapé (conta) ficam fixos */}
         <div className="mk-side-scroll">
           <div className="mk-side-group">
-            <p>Projetos de marca</p>
-            {projectNames
+            <p className="mk-side-title">
+              Projetos de marca
+              <span className="mk-side-actions">
+                <Link to="/projetos">Ver todos</Link>
+                <Link to="/projetos/novo" className="mk-side-add" aria-label="Criar projeto" title="Criar projeto">
+                  <AppIcon name="plus" size={13} />
+                </Link>
+              </span>
+            </p>
+            {loggedIn && projectsStatus === "loading" && (
+              <small className="mk-side-note">Carregando projetos...</small>
+            )}
+            {loggedIn && projectsStatus === "error" && (
+              <small className="mk-side-note" role="status">Não foi possível carregar os projetos.</small>
+            )}
+            {loggedIn && projectsStatus === "ready" && projects.length === 0 && (
+              <small className="mk-side-note">
+                Nenhum projeto ainda. <Link to="/projetos/novo">Criar projeto</Link>
+              </small>
+            )}
+            {loggedIn && projectsStatus === "ready" && projects.length > 0 && visibleProjects.length === 0 && (
+              <small className="mk-side-note">Nenhum projeto encontrado para “{search.trim()}”.</small>
+            )}
+            {loggedIn && projectsStatus === "ready" && visibleProjects.map(project => {
+              const selected = project.id_projeto === selectedProjectId;
+              return (
+                <button
+                  type="button"
+                  className={`mk-project ${selected ? "active" : ""}`}
+                  key={project.id_projeto}
+                  aria-pressed={selected}
+                  title={project.nome}
+                  onClick={() => toggleProject(project.id_projeto)}
+                >
+                  <span className={`mk-project-dot dot-${project.dot}`} />
+                  <span className="mk-project-name">{project.nome}</span>
+                </button>
+              );
+            })}
+            {/* Sem login, continuam os projetos de demonstração */}
+            {!loggedIn && projectNames
               .filter((name) => name.toLowerCase().includes(search.toLowerCase()))
               .map((name, i) => (
                 <button
@@ -704,13 +756,21 @@ export default function Chat() {
               ))}
           </div>
           <div className="mk-side-group mk-recents">
-            <p>Recentes</p>
+            <p className="mk-side-title">
+              Recentes
+              {selectedProjectId && (
+                <button type="button" className="mk-side-clear" onClick={() => setUrlParam("projeto", null)}>
+                  Mostrar todas
+                </button>
+              )}
+            </p>
             <ConversationList
-              conversations={conversations}
+              conversations={visibleConversations}
+              emptyText={selectedProjectId ? "Nenhuma conversa neste projeto ainda." : undefined}
               activeId={activeConversationId}
               search={search}
               loading={historyLoading}
-              loggedIn={Boolean(session?.token)}
+              loggedIn={loggedIn}
               onOpen={openConversation}
               onRename={renameConversation}
               onDelete={removeConversation}
@@ -726,7 +786,11 @@ export default function Chat() {
             >
               <AppIcon name="grid" /> Galeria
             </button>
-            <button onClick={() => setBrandOpen(true)}>
+            <button
+              type="button"
+              aria-pressed={brandOpen}
+              onClick={() => { setBrandOpen(!brandOpen); setMobileMenu(false); }}
+            >
               <AppIcon name="palette" /> Brand kit
             </button>
           </div>
@@ -754,7 +818,8 @@ export default function Chat() {
         <header className="mk-header">
           <div className="mk-head-title">
             <button
-              className="mk-mobile-menu"
+              type="button"
+              className="mk-icon-action mk-menu-open"
               aria-label="Abrir menu"
               onClick={() => setMobileMenu(true)}
             >
@@ -762,22 +827,15 @@ export default function Chat() {
             </button>
             <div>
               <strong>{activeProject}</strong>
-              <small>Cafeteria · logo, paleta e peças</small>
+              <small>{headerSubtitle}</small>
             </div>
           </div>
           <div className="mk-header-actions">
-            <button
-              onClick={() => {
-                navigator.clipboard
-                  ?.writeText(window.location.href)
-                  .then(() => setNotice("Link copiado."))
-                  .catch(() => setNotice("Não foi possível copiar o link."));
-              }}
-            >
-              <span>↗</span> Compartilhar
+            <button type="button" className="mk-head-btn" title="Compartilhar" aria-label="Compartilhar" onClick={shareLink}>
+              <AppIcon name="share" size={15} /> <span>Compartilhar</span>
             </button>
-            <button onClick={exportPNG}>
-              <AppIcon name="download" size={13} /> Exportar
+            <button type="button" className="mk-head-btn" title="Exportar" aria-label="Exportar" onClick={exportPNG}>
+              <AppIcon name="download" size={15} /> <span>Exportar</span>
             </button>
             <AiPicker
               selectedId={selectedModel}
@@ -788,10 +846,45 @@ export default function Chat() {
                 setNotice(`${model.name} selecionada para visualização. Integração prevista para a próxima sprint.`);
               }}
             />
+            {/* Celular: compartilhar e exportar ficam neste menu */}
+            <div className="mk-more">
+              <button
+                type="button"
+                className="mk-icon-action"
+                aria-label="Mais opções"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen(v => !v)}
+              >
+                <AppIcon name="more" size={18} />
+              </button>
+              {moreOpen && (
+                <div className="mk-more-menu">
+                  <button type="button" onClick={shareLink}>
+                    <AppIcon name="share" size={16} /> Compartilhar
+                  </button>
+                  <button type="button" onClick={() => { setMoreOpen(false); exportPNG(); }}>
+                    <AppIcon name="download" size={16} /> Exportar
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
         <div className="mk-chat-scroll">
-          <div className="mk-chat-content">
+          {showWelcome && (
+            <ChatWelcome
+              firstName={session?.usuario?.nome?.trim().split(/\s+/)[0]}
+              projectName={currentProjectName}
+              onPick={pickStarter}
+            />
+          )}
+          <div className="mk-chat-content" hidden={showWelcome}>
+            {openingConversation && (
+              <div className="mk-typing" role="status">
+                <span className="mk-typing-dots"><span /><span /><span /></span>
+                Abrindo conversa...
+              </div>
+            )}
             {messages.map((msg, index) => (
               <div key={index} className={`mk-message mk-message-${msg.role}`}>
                 {msg.role === "user" ? (
@@ -924,39 +1017,42 @@ export default function Chat() {
           </div>
         </div>
         <div className="mk-composer-wrap">
-          <div className="mk-quick-actions">
-            {quickActions.map((action) => (
-              <button key={action} onClick={() => sendMessage(action)}>
-                {action}
-              </button>
-            ))}
-          </div>
-          <form
-            className="mk-composer"
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendMessage();
-            }}
-          >
-            <textarea
-              rows="2"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  sendMessage();
-                }
+          <div className="mk-composer-inner">
+            {messages.length > 0 && (
+              <div className="mk-quick-actions">
+                {quickActions.map((action) => (
+                  <button type="button" key={action} onClick={() => sendMessage(action)}>
+                    {action}
+                  </button>
+                ))}
+              </div>
+            )}
+            <form
+              className="mk-composer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendMessage();
               }}
-              placeholder="Descreva o que criar ou refine: deixe mais minimalista"
-              aria-label="Sua mensagem"
-            />
-            <div className="mk-compose-bottom">
-              <div className="mk-compose-pills">
+            >
+              <textarea
+                ref={composerInput}
+                rows="1"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                  }
+                }}
+                placeholder={modePlaceholders[demoMode]}
+                aria-label="Sua mensagem"
+              />
+              <div className="mk-compose-bottom">
                 <div className="mk-tools-anchor">
                   <button
                     type="button"
-                    className={`mk-plus ${toolsOpen ? "is-active" : ""}`}
+                    className="mk-icon-action"
                     onClick={() => {
                       setToolsOpen((o) => !o);
                       setModelOpen(false);
@@ -992,124 +1088,64 @@ export default function Chat() {
                   )}
                 </div>
                 <span className="mk-compose-separator" />
-                <button
-                  className="mk-pill mk-plugin-shortcut"
-                  type="button"
-                  onClick={() => openDemo("plugins")}
-                >
-                  <AppIcon name="plug" size={14} /> Plugins
-                  {selectedPlugins.length > 0
-                    ? ` · ${selectedPlugins.length}`
-                    : ""}
-                </button>
-                {["Logo", "Cartaz", "Post", "Identidade"].map((item) => (
+                <div className="mk-compose-pills">
                   <button
-                    className={`mk-pill ${demoMode === item ? "active" : ""}`}
+                    className="mk-pill mk-plugin-shortcut"
                     type="button"
-                    key={item}
-                    onClick={() => setDemoMode(item)}
+                    onClick={() => openDemo("plugins")}
                   >
-                    {item}
+                    <AppIcon name="plug" size={14} /> Plugins
+                    {selectedPlugins.length > 0
+                      ? ` · ${selectedPlugins.length}`
+                      : ""}
                   </button>
-                ))}
+                  {["Logo", "Cartaz", "Post", "Identidade"].map((item) => (
+                    <button
+                      className={`mk-pill ${demoMode === item ? "active" : ""}`}
+                      type="button"
+                      aria-pressed={demoMode === item}
+                      key={item}
+                      onClick={() => setDemoMode(item)}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+                <div className="mk-composer-right">
+                  <button
+                    className="mk-icon-action"
+                    type="button"
+                    onClick={() => openDemo("audio")}
+                    aria-label="Abrir opções de áudio"
+                    title="Áudio"
+                  >
+                    <AppIcon name="mic" size={19} />
+                  </button>
+                  <button
+                    type="submit"
+                    className="mk-send"
+                    disabled={!draft.trim() || loading || historyLoading}
+                    aria-label="Enviar mensagem"
+                  >
+                    <AppIcon name="send" size={20} />
+                  </button>
+                </div>
               </div>
-              <div className="mk-composer-right">
-                <button
-                  className="mk-icon-action"
-                  type="button"
-                  onClick={() => openDemo("audio")}
-                  aria-label="Abrir opções de áudio"
-                  title="Áudio"
-                >
-                  <AppIcon name="mic" size={19} />
-                </button>
-                <button
-                  type="submit"
-                  className="mk-send"
-                  disabled={!draft.trim() || loading || historyLoading}
-                  aria-label="Enviar mensagem"
-                >
-                  <AppIcon name="send" size={20} />
-                </button>
-              </div>
-            </div>
-          </form>
-          <p className="mk-disclaimer">
-            {isAiMock
-              ? "Modo de teste: as respostas são simuladas até a IA ser conectada."
-              : "A Makiia pode cometer erros. Revise o conteúdo antes de publicar."}
-          </p>
+            </form>
+            <p className="mk-disclaimer">
+              {isAiMock
+                ? "Modo de teste: as respostas são simuladas até a IA ser conectada."
+                : "A Makiia pode cometer erros. Revise o conteúdo antes de publicar."}
+            </p>
+          </div>
         </div>
       </main>
-      <aside className={`mk-brandkit ${brandOpen ? "is-open" : ""}`}>
-        <div className="mk-brand-head">
-          <strong>Brand kit</strong>
-          <button
-            className="mk-brand-close"
-            aria-label="Fechar brand kit"
-            onClick={() => setBrandOpen(false)}
-          >
-            <AppIcon name="close" />
-          </button>
-        </div>
-        <section className="mk-brand-card">
-          <h3>PALETA</h3>
-          <div className="mk-brand-colors">
-            {colors.map((c) => (
-              <button
-                key={c.name}
-                style={{
-                  background: c.hex,
-                  color:
-                    c.name === "Noite"
-                      ? "#eee"
-                      : ["Índigo", "Violeta", "Magenta"].includes(c.name)
-                        ? "#fff"
-                        : "#201020",
-                }}
-                onClick={() => {
-                  navigator.clipboard?.writeText(c.hex);
-                  setNotice(`${c.name}: ${c.hex} copiado.`);
-                }}
-                title={`Copiar ${c.hex}`}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-        </section>
-        <section className="mk-brand-card">
-          <h3>TIPOGRAFIA</h3>
-          <div className="mk-font-row">
-            <strong>Sora Semibold</strong>
-            <small>Títulos</small>
-          </div>
-          <div className="mk-font-row">
-            <span>Sora Regular</span>
-            <small>Texto</small>
-          </div>
-          <div className="mk-font-row">
-            <span className="mk-light-label">LIGHT</span>
-            <small>Legendas</small>
-          </div>
-        </section>
-        <section className="mk-brand-card">
-          <h3>TOM DE VOZ</h3>
-          <div className="mk-tone">
-            <span>Acolhedor</span>
-            <span>Moderno</span>
-            <span>Direto</span>
-          </div>
-        </section>
-        <section className="mk-brand-card">
-          <h3>VERSÕES</h3>
-          <div className="mk-versions">
-            <div />
-            <div />
-            <div />
-          </div>
-        </section>
-      </aside>
+      <BrandKit
+        colors={colors}
+        open={brandOpen}
+        onClose={() => setBrandOpen(false)}
+        onNotice={setNotice}
+      />
       {dialog && (
         <div
           className="mk-dialog-overlay"

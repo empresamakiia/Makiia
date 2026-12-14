@@ -23,7 +23,7 @@ const aiCatalog = [
 
 // Cor e ícone por categoria (paleta da marca)
 const CATEGORY_META = {
-  Texto: { tone: "text", icon: <path d="M5 6h14M5 11h14M5 16h9" /> },
+  Texto: { tone: "text", icon: <path d="M5 7h14M5 12h14M5 17h9" /> },
   Imagem: { tone: "image", icon: <><rect x="4" y="5" width="16" height="14" rx="3" /><circle cx="9.5" cy="10" r="1.6" /><path d="m5 17 5-5 4 4 2-2 3 3" /></> },
   Vídeo: { tone: "video", icon: <><rect x="3.5" y="6" width="12" height="12" rx="3" /><path d="m15.5 10.5 5-3v9l-5-3z" /></> },
   Áudio: { tone: "audio", icon: <path d="M5 10v4M9 7v10M13 4v16M17 8v8M21 11v2" /> },
@@ -128,18 +128,18 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
   }
 
   return (
-    <div className={`mk-model-control ai-picker ${open ? "is-open" : ""}`} ref={rootRef}>
+    <div className={`ai-picker ${open ? "is-open" : ""}`} ref={rootRef}>
       <button
         type="button"
         ref={triggerRef}
-        className="mk-model mk-model-trigger ai-trigger"
+        className="ai-trigger"
         onClick={toggle}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={`IA selecionada: ${selected?.name || "nenhuma"}. Abrir catálogo de IAs`}
       >
         <span className={`ai-trigger-icon tone-${CATEGORY_META[selected?.category]?.tone || "text"}`}>
-          <CategoryIcon category={selected?.category || "Texto"} size={14} />
+          <CategoryIcon category={selected?.category || "Texto"} size={15} />
         </span>
         <span className="ai-trigger-name">{selected?.name || "Selecionar IA"}</span>
         <svg className="ai-trigger-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>

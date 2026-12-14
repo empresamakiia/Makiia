@@ -7,6 +7,8 @@ import Register from "./pages/Register/Register";
 import GoogleCallback from "./pages/GoogleCallback/GoogleCallback";
 import CursorGlow from "./components/CursorGlow/CursorGlow";
 import Chat from "./pages/Chat/Chat";
+import Projetos from "./pages/Projetos/Projetos";
+import ProjetoForm from "./pages/Projetos/ProjetoForm";
 
 // Páginas adicionadas pela equipe
 import Cookies from "./pages/Cookies/Cookies";
@@ -47,6 +49,9 @@ function App() {
           <Route path="/cadastro" element={<Register />} />
           <Route path="/auth/google/callback" element={<GoogleCallback />} />
           <Route path="/chat" element={<Chat />} />
+          <Route path="/projetos" element={<Projetos />} />
+          <Route path="/projetos/novo" element={<ProjetoForm />} />
+          <Route path="/projetos/:id/editar" element={<ProjetoForm />} />
           <Route path="/cookies" element={<Cookies />} />
           <Route path="/termos" element={<TermosDeUso />} />
           <Route path="/privacidade" element={<Privacidade />} />
