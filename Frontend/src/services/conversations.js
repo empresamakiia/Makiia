@@ -3,20 +3,29 @@ const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replac
 
 async function request(path, token, options = {}) {
   if (!token) throw new Error("É necessário entrar na Makiia para acessar suas conversas.");
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: {
-      "Authorization": `Bearer ${token}`,
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...options.headers,
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...options.headers,
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch {
+    const error = new Error("Não foi possível conectar ao servidor. Verifique sua conexão.");
+    error.status = 0;
+    throw error;
+  }
   if (!response.ok) {
     let detail;
     try { detail = (await response.json()).detail; } catch { /* resposta não JSON */ }
     const message = typeof detail === "string" ? detail : `Erro ${response.status} ao acessar conversas.`;
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status; // usado no Chat.jsx para tratar 401 e 404
+    throw error;
   }
   if (response.status === 204) return null;
   return response.json();
