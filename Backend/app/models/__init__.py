@@ -13,6 +13,7 @@ from app.models import (  # noqa: F401
     execucoes_ia,
     ferramentas_ia,
     mensagens,
+    oauth_states,
     perfis,
     perfis_permissoes,
     permissoes,
