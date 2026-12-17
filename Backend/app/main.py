@@ -9,6 +9,7 @@ from app.routers import usuarios
 from app.routers import projetos
 from app.routers.brand_kits import router as brand_kits_router
 from app.routers.conversas import router as conversas_router
+from app.routers.ia import router as ia_router
 from app.routers.auth_google import router as auth_google_router
 
 
@@ -51,6 +52,14 @@ tags_metadata = [
     {
         "name": "Conversas",
         "description": "Conversas e mensagens trocadas com as ferramentas de IA.",
+    },
+    {
+        "name": "IA",
+        "description": (
+            "IAs disponíveis no seletor do chat e geração de respostas. "
+            "A geração ainda não está habilitada: a rota publica o contrato "
+            "e responde **503** até o serviço de provedor existir."
+        ),
     },
 ]
 
@@ -101,4 +110,5 @@ app.include_router(auth.router)
 app.include_router(projetos.router)
 app.include_router(brand_kits_router)
 app.include_router(conversas_router)
+app.include_router(ia_router)
 app.include_router(auth_google_router)

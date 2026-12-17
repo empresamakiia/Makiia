@@ -1,6 +1,6 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from sqlalchemy import func
@@ -8,6 +8,7 @@ from app.database.session import SessionLocal
 from app.dependencias import get_usuario_logado
 from app.erros import nao_encontrado
 from app.models.conversas import Conversa
+from app.models.ferramentas_ia import FerramentaIA
 from app.models.mensagens import Mensagem
 from app.models.projetos import Projeto
 from app.models.usuarios import Usuario
@@ -19,6 +20,7 @@ from app.schemas.conversas import (
     MensagemCreate,
     MensagemRead,
 )
+from app.schemas.ia import GeracaoRequest, GeracaoResposta
 
 router = APIRouter(prefix="/conversas", tags=["Conversas"])
 
@@ -62,6 +64,24 @@ def _confere_projeto_do_dono(db: Session, id_projeto: int | None, usuario: Usuar
     )
     if not projeto:
         raise nao_encontrado("Projeto")
+
+
+def _obter_modelo_ativo(db: Session, identificador: str) -> FerramentaIA:
+    """Busca a ferramenta de IA pelo identificador externo, só se estiver ativa."""
+    ferramenta = (
+        db.query(FerramentaIA)
+        .filter(
+            FerramentaIA.identificador_externo == identificador,
+            FerramentaIA.ativa.is_(True),
+        )
+        .first()
+    )
+    if not ferramenta:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A IA selecionada não está disponível.",
+        )
+    return ferramenta
 
 
 @router.post(
@@ -230,3 +250,50 @@ def adicionar_mensagem(
     db.commit()
     db.refresh(mensagem)
     return mensagem
+
+
+@router.post(
+    "/{id_conversa}/gerar",
+    response_model=GeracaoResposta,
+    summary="Gera a resposta da IA para a conversa",
+    description=(
+        "Grava a resposta do assistente na conversa e a devolve.\n\n"
+        "**Premissa:** o front já salvou a mensagem do usuário em "
+        "`POST /conversas/{id_conversa}/mensagens`. Esta rota não duplica "
+        "essa mensagem — usa o `conteudo` recebido apenas como prompt.\n\n"
+        "Erros previstos: **404** conversa inexistente ou de outro usuário, "
+        "**422** conteúdo inválido ou modelo não disponível, **429** excesso de "
+        "solicitações, **502/503/504** erro ou indisponibilidade do provedor."
+    ),
+    responses={
+        404: {"description": "Conversa não encontrada"},
+        422: {"description": "Conteúdo inválido ou modelo não disponível"},
+        429: {"description": "Muitas solicitações em pouco tempo"},
+        502: {"description": "O provedor de IA retornou erro"},
+        503: {"description": "O provedor de IA está indisponível"},
+        504: {"description": "O provedor de IA não respondeu no tempo limite"},
+    },
+)
+def gerar_resposta(
+    id_conversa: int,
+    dados: GeracaoRequest,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_usuario_logado),
+):
+    # Garante que a conversa existe e é do usuário logado (404 caso contrário)
+    conversa = _obter_conversa_do_dono(db, id_conversa, usuario)
+
+    # Se um modelo foi escolhido no seletor, ele precisa existir e estar ativo
+    if dados.modelo is not None:
+        _obter_modelo_ativo(db, dados.modelo)
+
+    # A chamada ao provedor de IA entra aqui quando o serviço existir.
+    # Hoje services/ tem apenas armazenamento, google_auth, seguranca e token.
+    # Enquanto isso, a rota publica o contrato e responde 503 com mensagem amigável
+    # (RN07). Quando implementar: usar `dados.conteudo` como prompt, gravar a resposta
+    # como Mensagem com papel="assistente", atualizar conversa.data_atualizacao
+    # (igual à rota /mensagens) e devolver GeracaoResposta(mensagem=mensagem).
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="A geração por IA ainda não está habilitada neste ambiente.",
+    )
