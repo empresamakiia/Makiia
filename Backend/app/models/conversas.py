@@ -18,6 +18,13 @@ class Conversa(Base):
     id_projeto: Mapped[int | None] = mapped_column(
         ForeignKey("projetos.id_projeto", ondelete="SET NULL"), nullable=True, index=True
     )
+    # Opcional: marca usada na conversa. Se o Brand Kit for apagado, a conversa
+    # continua existindo, sem marca.
+    id_brand_kit: Mapped[int | None] = mapped_column(
+        ForeignKey("brand_kits.id_brand_kit", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     titulo: Mapped[str] = mapped_column(String(255), nullable=False)
     data_criacao: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

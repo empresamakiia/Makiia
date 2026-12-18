@@ -14,6 +14,7 @@ import Logo from "../../components/Logo/Logo.jsx";
 import { getToken } from "../../services/auth";
 import { listConversations, getConversation, createConversation, updateConversation, deleteConversation, addMessage } from "../../services/conversations";
 import { listProjects } from "../../services/projects";
+import { listBrandKits } from "../../services/brandKits";
 const initialMessages = [
   {
     role: "user",
@@ -235,6 +236,13 @@ export default function Chat() {
   const projectFromUrl = Number(searchParams.get("projeto")) || null;
   const [projects, setProjects] = useState([]);
   const [projectsStatus, setProjectsStatus] = useState("loading"); // loading | ready | error
+  // Marca: a da conversa aberta fica salva nela. Numa conversa nova, a escolha fica em
+  // ?marca=<id> até a primeira mensagem (também é assim que chega da tela de Brand kits).
+  const brandFromUrl = Number(searchParams.get("marca")) || null;
+  const [brandKits, setBrandKits] = useState([]);
+  const [brandKitsStatus, setBrandKitsStatus] = useState("loading"); // loading | ready | error
+  const [brandKitsReload, setBrandKitsReload] = useState(0);
+  const [brandSaving, setBrandSaving] = useState(false);
   // Conversa aberta "agora", para descartar respostas que chegam depois de trocar de conversa.
   const activeConversationRef = useRef(null);
   const replyAbort = useRef(null);
@@ -369,24 +377,64 @@ export default function Chat() {
     // interessa) não mudam o que este efeito precisa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.token]);
+  useEffect(() => {
+    if (!session?.token) return;
+    let cancelled = false;
+    listBrandKits(session.token)
+      .then(items => {
+        if (cancelled) return;
+        setBrandKits(items);
+        setBrandKitsStatus("ready");
+      })
+      .catch(error => {
+        if (cancelled || handleSessionError(error)) return;
+        setBrandKitsStatus("error");
+      });
+    return () => { cancelled = true; };
+  }, [session?.token, brandKitsReload]);
   /**
-   * Coloca ou tira um parâmetro da URL, mantendo os outros e sem criar uma entrada
+   * Coloca ou tira parâmetros da URL, mantendo os outros e sem criar uma entrada
    * nova no histórico do navegador. Parte da URL atual, e não de `searchParams`,
    * porque pode ser chamada depois de um await, quando aquele valor já está velho.
    */
-  function setUrlParam(name, value) {
+  function setUrlParams(values) {
     const next = new URLSearchParams(window.location.search);
-    if (value) next.set(name, String(value));
-    else next.delete(name);
+    for (const [name, value] of Object.entries(values)) {
+      if (value) next.set(name, String(value));
+      else next.delete(name);
+    }
     setSearchParams(next, { replace: true });
   }
-  /** ?c=<id>: conversa aberta. O ?projeto continua, para manter o filtro. */
+  /**
+   * ?c=<id>: conversa aberta. O ?projeto continua, para manter o filtro; o ?marca sai,
+   * porque só vale para a conversa nova que estava sendo montada.
+   */
   function syncConversationInUrl(id) {
-    setUrlParam("c", id);
+    setUrlParams({ c: id, marca: null });
   }
   /** Seleciona o projeto (filtra "Recentes"); clicar de novo no mesmo limpa o filtro. */
   function toggleProject(id) {
-    setUrlParam("projeto", id === selectedProjectId ? null : id);
+    setUrlParams({ projeto: id === selectedProjectId ? null : id });
+  }
+  /** Associa a marca à conversa aberta ou guarda a escolha para a conversa nova. */
+  async function selectBrandKit(id) {
+    if (!activeConversationId) {
+      setUrlParams({ marca: id });
+      return;
+    }
+    setBrandSaving(true);
+    try {
+      const updated = await updateConversation(activeConversationId, { id_brand_kit: id }, getToken());
+      setConversations(old => sortByRecent(old.map(c => c.id_conversa === updated.id_conversa ? updated : c)));
+      setNotice(id ? "Marca associada à conversa." : "Conversa sem marca.");
+    } catch (error) {
+      if (handleSessionError(error)) return;
+      setNotice(`Não foi possível trocar a marca: ${error.message}`);
+      // 404: a marca pode ter sido excluída em outra aba; atualiza a lista.
+      if (error.status === 404) setBrandKitsReload(k => k + 1);
+    } finally {
+      setBrandSaving(false);
+    }
   }
   /** Volta o chat para o estado de "nova conversa" (sem nada aberto). */
   function resetActiveConversation() {
@@ -538,7 +586,12 @@ export default function Chat() {
       let id = activeConversationId;
       if (!id) {
         const created = await createConversation(
-          { titulo: text.slice(0, 80), id_projeto: selectedProjectId || undefined },
+          {
+            titulo: text.slice(0, 80),
+            id_projeto: selectedProjectId || undefined,
+            // Antes de a lista carregar, confia no id da URL; depois, só no que existe.
+            id_brand_kit: (brandKitsStatus === "ready" ? currentBrandKit?.id_brand_kit : brandFromUrl) || undefined,
+          },
           getToken(),
         );
         id = created.id_conversa;
@@ -642,8 +695,13 @@ export default function Chat() {
     ? conversations.find(c => c.id_conversa === activeConversationId)?.id_projeto
     : selectedProjectId;
   const currentProjectName = projects.find(p => p.id_projeto === currentProjectId)?.nome;
+  const currentBrandKitId = activeConversationId
+    ? conversations.find(c => c.id_conversa === activeConversationId)?.id_brand_kit
+    : brandFromUrl;
+  const currentBrandKit = brandKits.find(k => k.id_brand_kit === currentBrandKitId) || null;
   const headerSubtitle = loggedIn
     ? (currentProjectName ? `Projeto: ${currentProjectName}` : "Sem projeto")
+      + (currentBrandKit ? ` · Marca: ${currentBrandKit.nome}` : "")
     : "Cafeteria · logo, paleta e peças";
   const openingConversation = historyLoading && messages.length === 0 && Boolean(searchParams.get("c"));
   const showWelcome = messages.length === 0 && !activeConversationId && !loading && !openingConversation;
@@ -759,7 +817,7 @@ export default function Chat() {
             <p className="mk-side-title">
               Recentes
               {selectedProjectId && (
-                <button type="button" className="mk-side-clear" onClick={() => setUrlParam("projeto", null)}>
+                <button type="button" className="mk-side-clear" onClick={() => setUrlParams({ projeto: null })}>
                   Mostrar todas
                 </button>
               )}
@@ -859,6 +917,9 @@ export default function Chat() {
               </button>
               {moreOpen && (
                 <div className="mk-more-menu">
+                  <button type="button" onClick={() => { setMoreOpen(false); setBrandOpen(true); }}>
+                    <AppIcon name="palette" size={16} /> Brand kit
+                  </button>
                   <button type="button" onClick={shareLink}>
                     <AppIcon name="share" size={16} /> Compartilhar
                   </button>
@@ -1142,6 +1203,14 @@ export default function Chat() {
       </main>
       <BrandKit
         colors={colors}
+        loggedIn={loggedIn}
+        kits={brandKits}
+        status={brandKitsStatus}
+        selected={currentBrandKit}
+        disabled={brandSaving || loading || historyLoading}
+        returnTo={`/chat?${searchParams}`}
+        onSelect={selectBrandKit}
+        onRetry={() => { setBrandKitsStatus("loading"); setBrandKitsReload(k => k + 1); }}
         open={brandOpen}
         onClose={() => setBrandOpen(false)}
         onNotice={setNotice}

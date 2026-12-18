@@ -14,7 +14,8 @@ function formatDate(value) {
     return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-export function ProjectsTopbar() {
+/** Barra do topo. `current`: página atual ("projetos" ou "brand-kits"). */
+export function ProjectsTopbar({ current = "projetos" }) {
     return (
         <header className="pj-topbar">
             <Link to="/" className="pj-brand" aria-label="MAKIIA, página inicial">
@@ -22,7 +23,8 @@ export function ProjectsTopbar() {
             </Link>
             <nav className="pj-nav" aria-label="Navegação do app">
                 <Link to="/chat">Chat</Link>
-                <Link to="/projetos" aria-current="page">Projetos</Link>
+                <Link to="/projetos" aria-current={current === "projetos" ? "page" : undefined}>Projetos</Link>
+                <Link to="/brand-kits" aria-current={current === "brand-kits" ? "page" : undefined}>Brand kits</Link>
             </nav>
         </header>
     );

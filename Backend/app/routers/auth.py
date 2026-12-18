@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -20,6 +20,7 @@ from app.schemas.usuarios import (
     TrocarSenhaIn,
     UsuarioRead,
 )
+from app.services.email import enviar_codigo_recuperacao
 from app.services.seguranca import gerar_hash_senha, verificar_senha
 from app.services.token import (
     TEMPO_EXPIRACAO_RECUPERACAO_MINUTOS,
@@ -156,16 +157,20 @@ def trocar_senha(dados: TrocarSenhaIn, db: Session = Depends(get_db)):
     summary="Solicita token de recuperação",
     description=(
         "Início do fluxo de recuperação. A resposta é idêntica com ou sem conta cadastrada, "
-        "para não revelar quem tem cadastro. Em desenvolvimento, o token aparece no console "
-        "do servidor em vez de ser enviado por e-mail."
+        "para não revelar quem tem cadastro. O código é enviado por e-mail (SMTP). "
+        "Em desenvolvimento, sem SMTP configurado, ele aparece no console do servidor."
     ),
 )
-def solicitar_recuperacao(dados: SolicitarRecuperacaoIn, db: Session = Depends(get_db)):
+def solicitar_recuperacao(
+    dados: SolicitarRecuperacaoIn,
+    tarefas: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     """Fluxo 1: o usuário pede a recuperação informando o e-mail."""
     usuario = db.query(Usuario).filter(Usuario.email == dados.email).first()
 
     if usuario:
-        # O token CRU vai pro "e-mail" (console, em dev); o HASH vai pro banco
+        # O token CRU vai pro e-mail da pessoa; o HASH vai pro banco
         token = gerar_token_recuperacao()
         recuperacao = RecuperacaoSenha(
             id_usuario=usuario.id_usuario,
@@ -177,11 +182,8 @@ def solicitar_recuperacao(dados: SolicitarRecuperacaoIn, db: Session = Depends(g
         db.add(recuperacao)
         db.commit()
 
-        # Em desenvolvimento: em vez de enviar e-mail, o token aparece no console
-        print("\n" + "=" * 60)
-        print("E-MAIL DE RECUPERAÇÃO (simulado) para:", dados.email)
-        print("Token:", token)
-        print("=" * 60 + "\n")
+        # Depois da resposta: a demora do envio não pode revelar que a conta existe
+        tarefas.add_task(enviar_codigo_recuperacao, usuario.email, token)
 
     # Resposta IDÊNTICA com ou sem conta: nunca revelar quem tem cadastro
     return {"mensagem": "Se o e-mail estiver cadastrado, um token de recuperação foi enviado"}
@@ -219,6 +221,13 @@ def redefinir_senha(dados: RedefinirSenhaIn, db: Session = Depends(get_db)):
     usuario.senha_hash = gerar_hash_senha(dados.senha_nova)
     recuperacao.utilizado = True
     recuperacao.data_utilizacao = agora
+
+    # Outros códigos pedidos antes também deixam de valer
+    db.query(RecuperacaoSenha).filter(
+        RecuperacaoSenha.id_usuario == usuario.id_usuario,
+        RecuperacaoSenha.id_recuperacao != recuperacao.id_recuperacao,
+        RecuperacaoSenha.utilizado.is_(False),
+    ).update({"utilizado": True}, synchronize_session=False)
     db.commit()
 
     return {"mensagem": "Senha redefinida com sucesso"}

@@ -29,6 +29,14 @@ class ConversaCreate(BaseModel):
             "Se informado, o projeto precisa ser do mesmo usuário, senão responde **404**."
         ),
     )
+    id_brand_kit: int | None = Field(
+        default=None,
+        examples=[1],
+        description=(
+            "Brand Kit usado na conversa. Opcional. "
+            "Se informado, o kit precisa ser do mesmo usuário, senão responde **404**."
+        ),
+    )
 
 
 class ConversaUpdate(BaseModel):
@@ -52,6 +60,14 @@ class ConversaUpdate(BaseModel):
         description=(
             "Projeto de destino da conversa. Omitir mantém o atual. "
             "O projeto precisa ser do mesmo usuário, senão responde **404**."
+        ),
+    )
+    id_brand_kit: int | None = Field(
+        default=None,
+        examples=[1],
+        description=(
+            "Brand Kit da conversa. Omitir mantém o atual; `null` desassocia. "
+            "O kit precisa ser do mesmo usuário, senão responde **404**."
         ),
     )
 
@@ -109,6 +125,7 @@ class ConversaRead(BaseModel):
                 "id_conversa": 1,
                 "id_usuario": 1,
                 "id_projeto": 1,
+                "id_brand_kit": 1,
                 "titulo": "Ideias de post para o lançamento",
                 "data_criacao": "2026-01-15T10:30:00",
                 "data_atualizacao": "2026-01-15T11:02:00",
@@ -119,6 +136,7 @@ class ConversaRead(BaseModel):
     id_conversa: int
     id_usuario: int
     id_projeto: int | None = None
+    id_brand_kit: int | None = None
     titulo: str
     data_criacao: datetime
     data_atualizacao: datetime

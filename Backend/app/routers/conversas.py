@@ -12,6 +12,7 @@ from app.models.ferramentas_ia import FerramentaIA
 from app.models.mensagens import Mensagem
 from app.models.projetos import Projeto
 from app.models.usuarios import Usuario
+from app.routers.brand_kits import buscar_do_dono as buscar_brand_kit_do_dono
 from app.schemas.conversas import (
     ConversaCreate,
     ConversaDetalhe,
@@ -91,8 +92,8 @@ def _obter_modelo_ativo(db: Session, identificador: str) -> FerramentaIA:
     summary="Cria uma conversa para o usuário autenticado",
     description=(
         "A conversa nasce vinculada ao usuário do token. "
-        "Se `id_projeto` for informado, o projeto precisa pertencer ao mesmo usuário, "
-        "caso contrário responde **404**. "
+        "Se `id_projeto` ou `id_brand_kit` forem informados, o projeto e o Brand Kit "
+        "precisam pertencer ao mesmo usuário, caso contrário responde **404**. "
         "Sucesso responde **201** com a conversa criada."
     ),
 )
@@ -102,9 +103,12 @@ def criar_conversa(
     usuario: Usuario = Depends(get_usuario_logado),
 ):
     _confere_projeto_do_dono(db, dados.id_projeto, usuario)
+    if dados.id_brand_kit is not None:
+        buscar_brand_kit_do_dono(db, dados.id_brand_kit, usuario)
     conversa = Conversa(
         id_usuario=usuario.id_usuario,
         id_projeto=dados.id_projeto,
+        id_brand_kit=dados.id_brand_kit,
         titulo=dados.titulo,
     )
     db.add(conversa)
@@ -160,6 +164,7 @@ def obter_conversa(
         id_conversa=conversa.id_conversa,
         id_usuario=conversa.id_usuario,
         id_projeto=conversa.id_projeto,
+        id_brand_kit=conversa.id_brand_kit,
         titulo=conversa.titulo,
         data_criacao=conversa.data_criacao,
         data_atualizacao=conversa.data_atualizacao,
@@ -170,11 +175,11 @@ def obter_conversa(
 @router.put(
     "/{id_conversa}",
     response_model=ConversaRead,
-    summary="Renomeia a conversa e/ou move para outro projeto",
+    summary="Renomeia a conversa, move de projeto e/ou troca o Brand Kit",
     description=(
-        "Altera o `titulo` e/ou o `id_projeto` da conversa. "
-        "Os campos omitidos ficam como estão. "
-        "O projeto de destino precisa pertencer ao usuário do token, "
+        "Altera o `titulo`, o `id_projeto` e/ou o `id_brand_kit` da conversa. "
+        "Os campos omitidos ficam como estão; `id_brand_kit` nulo desassocia a marca. "
+        "O projeto e o Brand Kit precisam pertencer ao usuário do token, "
         "caso contrário responde **404**. "
         "Conversa inexistente ou de outro usuário responde **404**."
     ),
@@ -193,6 +198,12 @@ def atualizar_conversa(
     if dados.id_projeto is not None:
         _confere_projeto_do_dono(db, dados.id_projeto, usuario)
         conversa.id_projeto = dados.id_projeto
+
+    # Aqui null tem significado: tira a marca da conversa
+    if "id_brand_kit" in dados.model_fields_set:
+        if dados.id_brand_kit is not None:
+            buscar_brand_kit_do_dono(db, dados.id_brand_kit, usuario)
+        conversa.id_brand_kit = dados.id_brand_kit
 
     db.commit()
     db.refresh(conversa)
