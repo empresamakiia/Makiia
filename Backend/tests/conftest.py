@@ -33,6 +33,12 @@ assert engine.url.get_backend_name() == "sqlite", "Os testes só podem rodar no 
 TABELAS = [t for t in Base.metadata.sorted_tables if t.name != "auditoria_eventos"]
 
 
+@event.listens_for(engine, "connect")
+def _ligar_chaves_estrangeiras(conexao, _registro):
+    """O SQLite só aplica CASCADE e SET NULL quando isso é ligado na conexão."""
+    conexao.execute("PRAGMA foreign_keys=ON")
+
+
 @event.listens_for(RecuperacaoSenha, "load")
 def _restaurar_fuso(recuperacao, _contexto):
     """O SQLite descarta o fuso horário que o PostgreSQL devolve."""
