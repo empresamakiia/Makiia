@@ -161,7 +161,12 @@ class RedefinirSenhaIn(BaseModel):
         examples=["xJ8kQ2mNpL4vR7sT1wY6aB3cD9eF0gH5"],
         description="Token recebido na etapa anterior. Uso único e validade limitada.",
     )
-    senha_nova: str
+    senha_nova: str = Field(
+        min_length=8,
+        max_length=72,
+        examples=["OutraSenha456"],
+        description="Entre 8 e 72 caracteres (72 é o limite do bcrypt).",
+    )
 
 
 class CadastroIn(BaseModel):
