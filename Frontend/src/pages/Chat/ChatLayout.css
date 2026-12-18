@@ -835,6 +835,91 @@
   }
 }
 
+/* ---------- Brand kit: marca da conversa ---------- */
+.mk-brand-select span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.mk-brand-select select {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #3a2c46;
+  border-radius: 12px;
+  background: #181320;
+  color: #f2eef7;
+  font: inherit;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+
+.mk-brand-select select:disabled {
+  opacity: 0.6;
+}
+
+.mk-brand-note {
+  padding: 16px;
+  border: 1px dashed #3a2c46;
+  border-radius: 18px;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.mk-shell .mk-brand-action {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #4a365e;
+  border-radius: 12px;
+  background: #231a30;
+  color: #f2eef7;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.mk-brand-note .mk-brand-action {
+  margin-top: 14px;
+}
+
+.mk-shell .mk-brand-action:hover {
+  background: #2d223d;
+}
+
+.mk-brand-links {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+
+.mk-shell .mk-brand-links a {
+  color: #c9b8ff;
+}
+
+.mk-brand-name,
+.mk-font-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mk-brand-hero > .mk-brand-name {
+  font-size: 19px;
+}
+
+.mk-brand-about {
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Brand kit em gaveta ---------- */
 @media (max-width: 1180px) {
   .mk-shell {

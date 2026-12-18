@@ -672,6 +672,17 @@
     }
 }
 
+@media (max-width: 380px) {
+    .pj-topbar {
+        gap: 8px;
+    }
+
+    .pj-nav a {
+        padding: 7px 8px;
+        font-size: 12px;
+    }
+}
+
 @media (hover: none) {
     .pj-card-actions {
         opacity: 1;
