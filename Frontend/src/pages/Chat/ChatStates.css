@@ -192,3 +192,56 @@
     color: #b597ff;
     text-decoration: underline;
 }
+
+/* Seletor de IAs: carregando e erro (AiPicker) */
+.ai-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 4px;
+    color: #a79cb4;
+    font-size: 13px;
+    text-align: center;
+}
+
+.ai-state p {
+    margin: 0;
+}
+
+.ai-skeleton {
+    display: block;
+    width: 100%;
+    height: 54px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, #1b1822 0%, #2a2532 50%, #1b1822 100%);
+    background-size: 200% 100%;
+    animation: mk-conv-shimmer 1.2s linear infinite;
+}
+
+.ai-retry {
+    padding: 7px 14px;
+    border: 1px solid #3d304b;
+    border-radius: 9px;
+    background: #1b1622;
+    color: #f2eef7;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ai-retry:hover {
+    background: #241d2d;
+}
+
+.ai-option:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ai-skeleton {
+        animation: none;
+    }
+}
