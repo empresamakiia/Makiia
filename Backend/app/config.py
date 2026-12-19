@@ -30,6 +30,15 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""  # vazio: usa o SMTP_USER
 
+        # Geração de conteúdo por IA
+    IA_MODELO_PADRAO: str = "gemini"
+    IA_TIMEOUT_SEGUNDOS: float = 60.0
+    IA_MAX_TOKENS: int = 2048
+    IA_TEMPERATURA: float = 0.7
+    GEMINI_API_KEY: str = ""
+    DEEPSEEK_API_KEY: str = ""
+    GROQ_API_KEY: str = ""
+
     # Origens extras liberadas no CORS (ex.: URL do front na Vercel).
     # Separe várias por vírgula: "https://app.vercel.app,https://makiia.com.br"
     CORS_ORIGINS: str = ""

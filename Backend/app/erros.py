@@ -119,6 +119,48 @@ def dados_invalidos(mensagem: str, detalhes: object | None = None) -> ErroAPI:
     return ErroAPI(422, "DADOS_INVALIDOS", mensagem, detalhes=detalhes)
 
 
+def ia_indisponivel(mensagem: str = "O serviço de IA está indisponível no momento") -> ErroAPI:
+    """503: o provedor não respondeu, recusou a chave ou não está configurado."""
+    return ErroAPI(503, "IA_INDISPONIVEL", mensagem)
+
+
+def ia_tempo_limite(
+    mensagem: str = "A IA demorou demais para responder. Tente novamente",
+) -> ErroAPI:
+    """504: o provedor não respondeu dentro do tempo limite."""
+    return ErroAPI(504, "IA_TEMPO_ESGOTADO", mensagem)
+
+
+def ia_limite_requisicoes(
+    mensagem: str = "Muitas solicitações em pouco tempo. Aguarde alguns segundos",
+) -> ErroAPI:
+    """429: o provedor recusou por excesso de requisições."""
+    return ErroAPI(429, "IA_LIMITE_REQUISICOES", mensagem)
+
+
+def ia_resposta_invalida(
+    mensagem: str = "A IA respondeu em formato inesperado. Tente novamente",
+) -> ErroAPI:
+    """502: o provedor respondeu, mas sem texto aproveitável."""
+    return ErroAPI(502, "IA_RESPOSTA_INVALIDA", mensagem)
+
+
+def ia_provedor_nao_implementado(identificador: str) -> ErroAPI:
+    """503: o modelo aparece no seletor, mas a integração ainda não existe."""
+    return ErroAPI(
+        503,
+        "IA_PROVEDOR_NAO_IMPLEMENTADO",
+        f"A integração com {identificador} ainda não está disponível",
+    )
+
+
+def ia_modelo_sem_texto(
+    mensagem: str = "Esta IA não gera texto. Escolha um modelo da categoria Texto",
+) -> ErroAPI:
+    """422: o modelo escolhido é de imagem, vídeo, áudio ou edição."""
+    return ErroAPI(422, "MODELO_NAO_GERA_TEXTO", mensagem)
+
+
 async def tratar_http_exception(
     request: Request, exc: StarletteHTTPException
 ) -> JSONResponse:
