@@ -10,6 +10,7 @@ import ConversationList from "./ConversationList";
 import { sortByRecent } from "./conversationGroups";
 import "./ChatStates.css";
 import { generateReply, isAiMock } from "../../services/aiChat";
+import { DEMO_MODELS, listAiModels, loadSavedModel, pickModel, saveModel } from "../../services/aiModels";
 import Logo from "../../components/Logo/Logo.jsx";
 import { getToken } from "../../services/auth";
 import { listConversations, getConversation, createConversation, updateConversation, deleteConversation, addMessage } from "../../services/conversations";
@@ -250,7 +251,11 @@ export default function Chat() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [dialog, setDialog] = useState(null);
-  const [selectedModel, setSelectedModel] = useState("gemini");
+  // IA escolhida no seletor: fica salva no navegador e é conferida com GET /ia/modelos.
+  const [selectedModel, setSelectedModel] = useState(() => loadSavedModel() || "gemini");
+  const [aiModels, setAiModels] = useState([]);
+  const [aiModelsStatus, setAiModelsStatus] = useState("loading"); // loading | ready | error
+  const [aiModelsReload, setAiModelsReload] = useState(0);
   const [session, setSession] = useState(readSession);
   const loggedIn = Boolean(session?.token);
   // Projeto que filtra "Recentes" e recebe as conversas novas. Se a lista já carregou
@@ -377,6 +382,23 @@ export default function Chat() {
     // interessa) não mudam o que este efeito precisa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.token]);
+  // Lista de IAs do seletor (GET /ia/modelos).
+  useEffect(() => {
+    if (!session?.token) return;
+    const controller = new AbortController();
+    listAiModels(session.token, { signal: controller.signal })
+      .then(items => {
+        setAiModels(items);
+        setAiModelsStatus("ready");
+        // Se a IA salva não existe mais ou está inativa, troca por uma disponível.
+        setSelectedModel(current => pickModel(items, current) ?? current);
+      })
+      .catch(error => {
+        if (controller.signal.aborted || handleSessionError(error)) return;
+        setAiModelsStatus("error");
+      });
+    return () => controller.abort();
+  }, [session?.token, aiModelsReload]);
   useEffect(() => {
     if (!session?.token) return;
     let cancelled = false;
@@ -701,7 +723,7 @@ export default function Chat() {
   const currentBrandKit = brandKits.find(k => k.id_brand_kit === currentBrandKitId) || null;
   const headerSubtitle = loggedIn
     ? (currentProjectName ? `Projeto: ${currentProjectName}` : "Sem projeto")
-      + (currentBrandKit ? ` · Marca: ${currentBrandKit.nome}` : "")
+    + (currentBrandKit ? ` · Marca: ${currentBrandKit.nome}` : "")
     : "Cafeteria · logo, paleta e peças";
   const openingConversation = historyLoading && messages.length === 0 && Boolean(searchParams.get("c"));
   const showWelcome = messages.length === 0 && !activeConversationId && !loading && !openingConversation;
@@ -899,9 +921,18 @@ export default function Chat() {
               selectedId={selectedModel}
               open={modelOpen}
               onOpenChange={handleModelOpen}
+              models={loggedIn ? aiModels : DEMO_MODELS}
+              status={loggedIn ? aiModelsStatus : "ready"}
+              demo={!loggedIn}
+              onRetry={() => { setAiModelsStatus("loading"); setAiModelsReload(n => n + 1); }}
               onSelect={(model) => {
+                if (!loggedIn) {
+                  setNotice("Entre na sua conta para escolher a IA que responde no chat.");
+                  return;
+                }
                 setSelectedModel(model.id);
-                setNotice(`${model.name} selecionada para visualização. Integração prevista para a próxima sprint.`);
+                saveModel(model.id);
+                setNotice(`${model.name} vai responder às próximas mensagens.`);
               }}
             />
             {/* Celular: compartilhar e exportar ficam neste menu */}

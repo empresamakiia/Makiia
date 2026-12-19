@@ -1,25 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-
-// Catálogo visual da lista enviada pela equipe. NÃO representa APIs conectadas.
-const aiCatalog = [
-  { id: "gemini", name: "Google Gemini", category: "Texto", description: "Textos, campanhas e análise de documentos" },
-  { id: "deepseek", name: "DeepSeek", category: "Texto", description: "Copywriting, raciocínio e planejamento" },
-  { id: "qwen", name: "Qwen", category: "Texto", description: "Textos, classificação e dados estruturados" },
-  { id: "groq", name: "Groq", category: "Texto", description: "Plataforma para respostas rápidas com modelos abertos" },
-  { id: "flux", name: "FLUX", category: "Imagem", description: "Imagens publicitárias e cenas de produtos" },
-  { id: "ideogram", name: "Ideogram", category: "Imagem", description: "Cartazes e imagens que incluem texto" },
-  { id: "stable-diffusion", name: "Stable Diffusion", category: "Imagem", description: "Criação e edição de imagens" },
-  { id: "kling-ai", name: "Kling AI", category: "Vídeo", description: "Animações e vídeos a partir de imagens" },
-  { id: "hailuo-ai", name: "Hailuo AI", category: "Vídeo", description: "Vídeos curtos e cenas cinematográficas" },
-  { id: "seedance", name: "SeeDance", category: "Vídeo", description: "Vídeos publicitários com múltiplas cenas" },
-  { id: "wan", name: "Wan", category: "Vídeo", description: "Modelos abertos para produção de vídeo" },
-  { id: "elevenlabs", name: "ElevenLabs", category: "Áudio", description: "Narração e vozes sintéticas" },
-  { id: "sarvam-ai", name: "Sarvam AI", category: "Áudio", description: "Voz, transcrição e idiomas" },
-  { id: "capcut", name: "CapCut", category: "Edição", description: "Cortes, legendas e edição de vídeos" },
-  { id: "canva-ia", name: "Canva IA", category: "Edição", description: "Designs, apresentações e templates" },
-  { id: "remotion", name: "Remotion", category: "Edição", description: "Montagem de vídeos por código e templates" },
-];
+import { CATEGORIES, OTHER_CATEGORY } from "../../services/aiModels";
 
 // Cor e ícone por categoria (paleta da marca)
 const CATEGORY_META = {
@@ -28,8 +9,8 @@ const CATEGORY_META = {
   Vídeo: { tone: "video", icon: <><rect x="3.5" y="6" width="12" height="12" rx="3" /><path d="m15.5 10.5 5-3v9l-5-3z" /></> },
   Áudio: { tone: "audio", icon: <path d="M5 10v4M9 7v10M13 4v16M17 8v8M21 11v2" /> },
   Edição: { tone: "edit", icon: <><circle cx="7" cy="7" r="2.6" /><circle cx="7" cy="17" r="2.6" /><path d="M9 8.5 20 17M9 15.5 20 7" /></> },
+  [OTHER_CATEGORY]: { tone: "text", icon: <><circle cx="12" cy="12" r="8" /><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" /></> },
 };
-const CATEGORIES = ["Texto", "Imagem", "Vídeo", "Áudio", "Edição"];
 
 // O catálogo é renderizado no <body> (portal): assim não herda regras do cabeçalho do chat
 // e o "position: fixed" não fica preso a ancestrais com filtros/transformações.
@@ -55,8 +36,11 @@ function CategoryIcon({ category, size = 18 }) {
 /**
  * Seletor de IA do chat: botão no cabeçalho + catálogo.
  * Desktop: painel suspenso com grupos em duas colunas. Celular: gaveta que sobe do rodapé.
+ *
+ * A lista vem do Chat.jsx (GET /ia/modelos), no formato de toPickerModel (services/aiModels.js).
+ * status: "loading" | "ready" | "error". demo: true quando não há sessão (catálogo de exemplo).
  */
-export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
+export default function AiPicker({ selectedId, onSelect, open, onOpenChange, models = [], status = "ready", demo = false, onRetry }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Todas");
   const rootRef = useRef(null);
@@ -65,7 +49,9 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
   const [anchor, setAnchor] = useState(null);
   const searchRef = useRef(null);
   const isSheet = useIsSheet();
-  const selected = aiCatalog.find((model) => model.id === selectedId);
+  const selected = models.find((model) => model.id === selectedId);
+  const hasOther = models.some((m) => m.category === OTHER_CATEGORY);
+  const categories = useMemo(() => (hasOther ? [...CATEGORIES, OTHER_CATEGORY] : CATEGORIES), [hasOther]);
 
   // Esc fecha; clique fora fecha; o foco vai para a busca ao abrir.
   useEffect(() => {
@@ -105,15 +91,15 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
 
   const term = normalize(query.trim());
   const matches = useMemo(
-    () => aiCatalog.filter((model) => !term || normalize(`${model.name} ${model.description} ${model.category}`).includes(term)),
-    [term],
+    () => models.filter((model) => !term || normalize(`${model.name} ${model.description} ${model.category} ${model.provider}`).includes(term)),
+    [term, models],
   );
   const counts = useMemo(() => {
     const result = { Todas: matches.length };
-    CATEGORIES.forEach((c) => { result[c] = matches.filter((m) => m.category === c).length; });
+    categories.forEach((c) => { result[c] = matches.filter((m) => m.category === c).length; });
     return result;
-  }, [matches]);
-  const visibleGroups = CATEGORIES
+  }, [matches, categories]);
+  const visibleGroups = categories
     .filter((c) => category === "Todas" || c === category)
     .map((c) => [c, matches.filter((m) => m.category === c)])
     .filter(([, items]) => items.length);
@@ -141,7 +127,7 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
         <span className={`ai-trigger-icon tone-${CATEGORY_META[selected?.category]?.tone || "text"}`}>
           <CategoryIcon category={selected?.category || "Texto"} size={15} />
         </span>
-        <span className="ai-trigger-name">{selected?.name || "Selecionar IA"}</span>
+        <span className="ai-trigger-name">{selected?.name || (status === "loading" ? "Carregando IAs..." : "Selecionar IA")}</span>
         <svg className="ai-trigger-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
 
@@ -153,7 +139,12 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
             <div className="ai-panel-head">
               <div>
                 <strong>Escolher IA</strong>
-                <small>{aiCatalog.length} IAs em avaliação · prévia de interface</small>
+                <small>
+                  {demo ? `${models.length} IAs · prévia (entre para usar)`
+                    : status === "loading" ? "Carregando IAs disponíveis..."
+                      : status === "error" ? "Não foi possível carregar as IAs"
+                        : `${models.filter((m) => m.available).length} IAs disponíveis`}
+                </small>
               </div>
               <button type="button" className="ai-close" onClick={() => onOpenChange(false)} aria-label="Fechar catálogo">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -170,14 +161,14 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
             </label>
 
             <div className="ai-filters" role="group" aria-label="Filtrar por categoria">
-              {["Todas", ...CATEGORIES].map((c) => (
+              {["Todas", ...categories].map((c) => (
                 <button
                   type="button"
                   key={c}
-                  className={`${category === c ? "active" : ""} ${c !== "Todas" ? `tone-${CATEGORY_META[c].tone}` : ""}`}
+                  className={`${category === c ? "active" : ""} ${c !== "Todas" ? `tone-${CATEGORY_META[c]?.tone || "text"}` : ""}`}
                   aria-pressed={category === c}
                   onClick={() => setCategory(c)}
-                  disabled={c !== "Todas" && counts[c] === 0}
+                  disabled={status !== "ready" || (c !== "Todas" && counts[c] === 0)}
                 >
                   {c !== "Todas" && <CategoryIcon category={c} size={13} />}
                   {c}
@@ -187,9 +178,23 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
             </div>
 
             <div className="ai-results">
-              {visibleGroups.map(([groupName, items]) => (
+              {status === "loading" && (
+                <div className="ai-state" aria-label="Carregando IAs">
+                  <span className="ai-skeleton" /><span className="ai-skeleton" /><span className="ai-skeleton" />
+                </div>
+              )}
+              {status === "error" && (
+                <div className="ai-state" role="alert">
+                  <p>Não foi possível carregar a lista de IAs.</p>
+                  {onRetry && <button type="button" className="ai-retry" onClick={onRetry}>Tentar novamente</button>}
+                </div>
+              )}
+              {status === "ready" && !models.length && (
+                <p className="ai-empty">Nenhuma IA disponível no momento.</p>
+              )}
+              {status === "ready" && visibleGroups.map(([groupName, items]) => (
                 <div key={groupName} className="ai-group" role="group" aria-label={groupName}>
-                  <h4 className={`tone-${CATEGORY_META[groupName].tone}`}>
+                  <h4 className={`tone-${CATEGORY_META[groupName]?.tone || "text"}`}>
                     <CategoryIcon category={groupName} size={13} /> {groupName}
                   </h4>
                   <div className="ai-grid">
@@ -197,14 +202,15 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
                       <button
                         key={model.id}
                         type="button"
-                        className={`ai-option tone-${CATEGORY_META[model.category].tone} ${selectedId === model.id ? "chosen" : ""}`}
+                        className={`ai-option tone-${CATEGORY_META[model.category]?.tone || "text"} ${selectedId === model.id ? "chosen" : ""}`}
                         onClick={() => choose(model)}
                         aria-pressed={selectedId === model.id}
+                        disabled={!model.available}
                       >
                         <span className="ai-monogram" aria-hidden="true">{model.name.slice(0, 1).toUpperCase()}</span>
                         <span className="ai-option-info">
                           <strong>{model.name}</strong>
-                          <small>{model.description}</small>
+                          <small>{model.available ? model.description : "Indisponível no momento"}</small>
                         </span>
                         {selectedId === model.id && (
                           <svg className="ai-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
@@ -214,7 +220,7 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
                   </div>
                 </div>
               ))}
-              {!visibleGroups.length && (
+              {status === "ready" && models.length > 0 && !visibleGroups.length && (
                 <p className="ai-empty">
                   Nenhuma IA encontrada para “{query}”.{" "}
                   <button type="button" onClick={() => { setQuery(""); setCategory("Todas"); }}>Ver todas</button>
@@ -222,7 +228,11 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange }) {
               )}
             </div>
 
-            <p className="ai-footnote">Lista preliminar do documento da equipe. Selecionar uma IA não ativa nenhuma API.</p>
+            <p className="ai-footnote">
+              {demo
+                ? "Prévia do catálogo. Entre na sua conta para escolher a IA que responde no chat."
+                : "A IA escolhida responde às próximas mensagens do chat."}
+            </p>
           </div>
         </div>,
         document.body,
