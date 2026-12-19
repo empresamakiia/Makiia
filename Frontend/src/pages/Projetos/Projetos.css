@@ -576,6 +576,7 @@
 }
 
 .pj-status-option {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -602,7 +603,12 @@
 }
 
 .pj-status-option input {
+    /* Fica escondido dentro do próprio botão; antes vazava e criava rolagem lateral no celular. */
     position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
     opacity: 0;
     pointer-events: none;
 }
