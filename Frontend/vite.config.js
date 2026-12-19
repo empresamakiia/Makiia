@@ -14,4 +14,10 @@ export default defineConfig({
       },
     },
   },
+  // Testes automatizados (npm test): Vitest + Testing Library em um navegador simulado.
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.js',
+    css: false,
+  },
 })
