@@ -34,9 +34,6 @@ function Header() {
 
         <Link to="/login" className="home-button home-button-primary app-link">
           Começar agora
-          <span className="home-button-arrow" aria-hidden="true">
-            ↗
-          </span>
         </Link>
       </div>
     </header>

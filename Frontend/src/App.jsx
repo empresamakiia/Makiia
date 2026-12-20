@@ -8,8 +8,6 @@ import RecuperarSenha from "./pages/RecuperarSenha/RecuperarSenha";
 import GoogleCallback from "./pages/GoogleCallback/GoogleCallback";
 import CursorGlow from "./components/CursorGlow/CursorGlow";
 import Chat from "./pages/Chat/Chat";
-import Projetos from "./pages/Projetos/Projetos";
-import ProjetoForm from "./pages/Projetos/ProjetoForm";
 import BrandKits from "./pages/BrandKits/BrandKits";
 import BrandKitForm from "./pages/BrandKits/BrandKitForm";
 
@@ -23,6 +21,7 @@ import CookieConsentProvider from "./consent/CookieConsentProvider";
 // Seção Empresa
 import Sobre from "./pages/Sobre/Sobre";
 import Blog from "./pages/Blog/Blog";
+import BlogPost from "./pages/Blog/BlogPost";
 import Contato from "./pages/Contato/Contato";
 import Ajuda from "./pages/Ajuda/Ajuda";
 
@@ -52,10 +51,14 @@ function App() {
           <Route path="/cadastro" element={<Register />} />
           <Route path="/recuperar-senha" element={<RecuperarSenha />} />
           <Route path="/auth/google/callback" element={<GoogleCallback />} />
-          <Route path="/chat" element={<Chat />} />
-          <Route path="/projetos" element={<Projetos />} />
-          <Route path="/projetos/novo" element={<ProjetoForm />} />
-          <Route path="/projetos/:id/editar" element={<ProjetoForm />} />
+          {/* Os projetos abrem dentro do chat. A mesma tela atende às quatro rotas, então
+              trocar entre elas não perde a conversa aberta. */}
+          <Route element={<Chat />}>
+            <Route path="/chat" />
+            <Route path="/projetos" />
+            <Route path="/projetos/novo" />
+            <Route path="/projetos/:id/editar" />
+          </Route>
           <Route path="/brand-kits" element={<BrandKits />} />
           <Route path="/brand-kits/novo" element={<BrandKitForm />} />
           <Route path="/brand-kits/:id/editar" element={<BrandKitForm />} />
@@ -64,6 +67,7 @@ function App() {
           <Route path="/privacidade" element={<Privacidade />} />
           <Route path="/sobre" element={<Sobre />} />
           <Route path="/blog" element={<Blog />} />
+          <Route path="/blog/:id" element={<BlogPost />} />
           <Route path="/contato" element={<Contato />} />
           <Route path="/ajuda" element={<Ajuda />} />
         </Routes>

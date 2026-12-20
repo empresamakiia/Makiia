@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import initLanding from "../Home/Main.js";
 import SiteNav from "../../components/SiteNav/SiteNav.jsx";
 import SiteFooter from "../../components/SiteFooter/SiteFooter.jsx";
-import IdeaArt from "./IdeaArt.jsx";
+import IdeaMosaic from "./IdeaMosaic.jsx";
 import "../Home/Home.css";
 import "./Contato.css";
 
@@ -80,7 +80,7 @@ export default function Contato() {
                                 <span>MENSAGEM</span>
                                 <textarea name="mensagem" placeholder="Conte um pouco sobre o seu projeto ou a sua dúvida" rows={6} maxLength={5000} required value={mensagem} onChange={e => setMensagem(e.target.value)} />
                             </label>
-                            <button className="btn pri mag contato-submit" type="submit">Enviar mensagem <span aria-hidden="true">↗</span></button>
+                            <button className="btn pri contato-submit" type="submit">Enviar mensagem</button>
                             <p className="contato-legal">Ao enviar, você concorda com a <a href="/privacidade">Política de Privacidade</a>.</p>
                             {emailAberto && <p className="contato-feedback" role="status">Preparamos sua mensagem no aplicativo de e-mail. Confira e confirme o envio por lá.</p>}
                         </form>
@@ -99,13 +99,7 @@ export default function Contato() {
                             <span className="contato-channel-icon violet"><Icon type="help" /></span>
                             <span><strong>Central de ajuda</strong><small>Respostas rápidas sobre o uso da MAKIIA.</small></span>
                         </a>
-                        <div className="contato-brand-card rv" style={{ "--d": ".24s" }} aria-label="Uma ideia. Mil formas.">
-                            <IdeaArt />
-                            <div className="contato-brand-copy">
-                                <span>IDEIA / CAMPANHA / PEÇA</span>
-                                <strong>Uma ideia.<br />Mil formas.</strong>
-                            </div>
-                        </div>
+                        <div className="rv" style={{ "--d": ".24s" }}><IdeaMosaic /></div>
                     </aside>
                 </div>
             </main>

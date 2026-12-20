@@ -10,7 +10,7 @@ const QUESTIONS = [
     {
         "category": "inicio",
         "question": "O que é a MAKIIA?",
-        "answer": "A MAKIIA é uma IA criativa para quem constrói campanhas: logos, identidade visual e peças saem de uma só conversa, sem semanas de produção."
+        "answer": "A MAKIIA é uma ferramenta completa de criação: logos, branding, artes e campanhas saem de uma só conversa, sem semanas de produção."
     },
     {
         "category": "inicio",
@@ -259,7 +259,7 @@ export default function Ajuda() {
                             <span className="pill"><b>EQUIPE</b>Fale com quem faz a MAKIIA</span>
                             <h2>Ainda com <span className="gt">dúvida</span>?</h2>
                             <p>Conte o que você precisa e a gente responde.</p>
-                            <div className="row"><a className="btn pri mag" href="/contato">Falar com a gente</a><a className="btn mag" href="/blog">Ver o blog</a></div>
+                            <div className="row"><a className="btn pri" href="/contato">Falar com a gente</a><a className="btn" href="/blog">Ver o blog</a></div>
                         </div>
                     </div></div></section>
                 </div>

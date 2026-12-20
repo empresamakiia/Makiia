@@ -187,7 +187,7 @@ export default function BrandKits() {
                                             </div>
                                             <div className="pj-card-foot">
                                                 <small className="bk-fonts" title={fonts}>{fonts || "Sem fontes"}</small>
-                                                <Link to={`/chat?marca=${id}`} className="pj-link">Nova conversa →</Link>
+                                                <Link to={`/chat?marca=${id}`} className="pj-link">Nova conversa</Link>
                                             </div>
                                         </>
                                     )}

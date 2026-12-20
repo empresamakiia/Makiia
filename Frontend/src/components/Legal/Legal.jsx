@@ -95,7 +95,7 @@ export function LegalFooter({ current }) {
           <Link to="/" className="lg-logo">
             MAKIIA
           </Link>
-          <p>Identidade visual e peças de marca com IA, do briefing ao ar.</p>
+          <p>Identidade visual e peças de marca, do briefing ao ar.</p>
           <small>© 2026 MAKIIA. Todos os direitos reservados.</small>
         </div>
 
