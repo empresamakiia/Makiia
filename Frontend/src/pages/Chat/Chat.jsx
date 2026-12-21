@@ -3,6 +3,7 @@ import { Link, useLocation, useMatch, useNavigate, useSearchParams } from "react
 import "./Chat.css";
 import "./ChatLayout.css";
 import AiPicker from "./AiPicker";
+import { AssistantText, StreamingText } from "./AssistantText";
 import AppIcon from "./AppIcon";
 import BrandKit from "./BrandKit";
 import ChatWelcome from "./ChatWelcome";
@@ -294,6 +295,11 @@ export default function Chat() {
   const chatEnd = useRef(null);
   const composerInput = useRef(null);
   const messageCount = useRef(0);
+  // A tela acompanha a resposta que está chegando, até o usuário rolar para cima.
+  const chatScroll = useRef(null);
+  const followReply = useRef(true);
+  const lastScrollTop = useRef(0);
+  const replyCount = useRef(0);
   // Usa a sessão criada pelo fluxo de login/cadastro, sem inventar usuário ou plano.
   useEffect(() => {
     const current = readSession();
@@ -356,6 +362,17 @@ export default function Chat() {
     localStorage.removeItem("makiia.session");
     window.location.assign("/login");
   };
+  function handleChatScroll(event) {
+    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+    const distance = scrollHeight - scrollTop - clientHeight;
+    if (distance <= 2) followReply.current = true;
+    else if (scrollTop < lastScrollTop.current) followReply.current = false;
+    lastScrollTop.current = scrollTop;
+  }
+  const keepReplyInView = useCallback(() => {
+    const box = chatScroll.current;
+    if (box && followReply.current) box.scrollTop = box.scrollHeight;
+  }, []);
   useEffect(() => {
     if (messages.length > messageCount.current)
       chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -644,6 +661,15 @@ export default function Chat() {
   async function requestReply(conversationId, text) {
     const controller = new AbortController();
     replyAbort.current = controller;
+    followReply.current = true;
+    const replyKey = `resposta-${++replyCount.current}`;
+    // Cria a mensagem da IA no primeiro pedaço de texto e depois só a atualiza.
+    const showReply = (changes) => {
+      if (controller.signal.aborted || activeConversationRef.current !== conversationId) return;
+      setMessages(old => old.some(m => m.key === replyKey)
+        ? old.map(m => m.key === replyKey ? { ...m, ...changes } : m)
+        : [...old, { role: "assistant", key: replyKey, live: true, ...changes }]);
+    };
     try {
       const reply = await generateReply({
         conversationId,
@@ -651,15 +677,17 @@ export default function Chat() {
         modelId: selectedModel,
         token: getToken(),
         signal: controller.signal,
+        onText: (partial) => showReply({ text: partial }),
       });
       if (activeConversationRef.current !== conversationId) return; // usuário trocou de conversa
-      setMessages(old => [...old, { role: "assistant", text: reply.text, id: reply.id, mock: isAiMock }]);
+      showReply({ text: reply.text, id: reply.id, mock: isAiMock, done: true });
       setConversations(old => sortByRecent(old.map(c =>
         c.id_conversa === conversationId ? { ...c, data_atualizacao: new Date().toISOString() } : c)));
     } catch (error) {
       if (controller.signal.aborted || activeConversationRef.current !== conversationId) return;
       if (handleSessionError(error)) return;
-      setMessages(old => [...old, {
+      // O que chegou pela metade sai da tela: o servidor não gravou.
+      setMessages(old => [...old.filter(m => m.key !== replyKey), {
         role: "error",
         text: error.message,
         retryable: error.retryable !== false,
@@ -1114,7 +1142,7 @@ export default function Chat() {
         )}
         {/* A conversa fica montada (só escondida) para não perder o texto nem a rolagem */}
         <div className="mk-chat-view" hidden={Boolean(projectsView)}>
-          <div className="mk-chat-scroll">
+          <div className="mk-chat-scroll" ref={chatScroll} onScroll={handleChatScroll}>
             {showWelcome && (
               <ChatWelcome
                 firstName={session?.usuario?.nome?.trim().split(/\s+/)[0]}
@@ -1130,7 +1158,7 @@ export default function Chat() {
                 </div>
               )}
               {messages.map((msg, index) => (
-                <div key={index} className={`mk-message mk-message-${msg.role}`}>
+                <div key={msg.key ?? index} className={`mk-message mk-message-${msg.role}`}>
                   {msg.role === "user" ? (
                     <div className="mk-user-bubble">{msg.text}</div>
                   ) : msg.role === "error" ? (
@@ -1150,10 +1178,13 @@ export default function Chat() {
                           {msg.type === "logos" ? 9 : 14} segundos <span>⌄</span>
                         </div>
                       )}
-                      <p className="mk-answer mk-answer-text">
-                        {msg.text}
-                        {msg.mock && <span className="mk-mock-tag">simulada</span>}
-                      </p>
+                      {msg.live ? (
+                        <StreamingText text={msg.text} done={Boolean(msg.done)} onProgress={keepReplyInView}>
+                          {msg.mock && <span className="mk-mock-tag">simulada</span>}
+                        </StreamingText>
+                      ) : (
+                        <AssistantText text={msg.text} />
+                      )}
                       {msg.type === "logos" && (
                         <>
                           <div className="mk-logo-grid">
@@ -1249,7 +1280,7 @@ export default function Chat() {
                   )}
                 </div>
               ))}
-              {loading && (
+              {loading && !messages.at(-1)?.live && (
                 <div className="mk-message mk-message-assistant">
                   <div className="mk-typing" role="status" aria-live="polite">
                     <span className="mk-typing-dots"><span /><span /><span /></span>

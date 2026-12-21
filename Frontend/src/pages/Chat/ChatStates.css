@@ -1,10 +1,5 @@
 /* Estados do chat integrado com a IA: pensando, resposta e erro. */
 
-.mk-answer-text {
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
 /* "Pensando..." */
 .mk-typing {
     display: inline-flex;
