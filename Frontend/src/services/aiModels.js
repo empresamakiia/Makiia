@@ -27,13 +27,9 @@ const DESCRIPTIONS = {
 };
 
 // Catálogo de demonstração, mostrado só para quem não entrou na conta.
+// Deve ter as mesmas IAs de EM_USO (Backend/app/seed_ferramentas_ia.py).
 const DEMO = [
-  ["gemini", "Google Gemini", "Texto"], ["deepseek", "DeepSeek", "Texto"], ["qwen", "Qwen", "Texto"],
-  ["groq", "Groq", "Texto"], ["flux", "FLUX", "Imagem"], ["ideogram", "Ideogram", "Imagem"],
-  ["stable-diffusion", "Stable Diffusion", "Imagem"], ["kling-ai", "Kling AI", "Vídeo"],
-  ["hailuo-ai", "Hailuo AI", "Vídeo"], ["seedance", "SeeDance", "Vídeo"], ["wan", "Wan", "Vídeo"],
-  ["elevenlabs", "ElevenLabs", "Áudio"], ["sarvam-ai", "Sarvam AI", "Áudio"],
-  ["capcut", "CapCut", "Edição"], ["canva-ia", "Canva IA", "Edição"], ["remotion", "Remotion", "Edição"],
+  ["gemini", "Google Gemini", "Texto"], ["deepseek", "DeepSeek", "Texto"], ["groq", "Groq", "Texto"],
 ];
 export const DEMO_MODELS = DEMO.map(([id, name, category]) => ({
   id, name, category, description: DESCRIPTIONS[id], provider: "", available: true,

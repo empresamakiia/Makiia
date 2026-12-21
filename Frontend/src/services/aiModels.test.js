@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { listAiModels, loadSavedModel, normalizeCategory, pickModel, saveModel, toPickerModel } from "./aiModels";
+import { DEMO_MODELS, listAiModels, loadSavedModel, normalizeCategory, pickModel, saveModel, toPickerModel } from "./aiModels";
 
 describe("aiModels", () => {
+  it("mostra na prévia só as IAs em uso", () => {
+    expect(DEMO_MODELS.map(m => m.id)).toEqual(["gemini", "deepseek", "groq"]);
+  });
+
   it("normaliza categorias com ou sem acento", () => {
     expect(normalizeCategory("Vídeo")).toBe("Vídeo");
     expect(normalizeCategory("video")).toBe("Vídeo");
