@@ -3,9 +3,16 @@
 Só a categoria "Texto" passa por aqui. Imagem, vídeo, áudio e edição têm
 contratos próprios e são recusados na rota de geração.
 
+O texto é lido aos poucos (streaming), para o chat mostrar a resposta enquanto
+ela é escrita. `gerar_texto` junta tudo, para quem só quer o resultado final.
+
 Toda falha externa vira um ErroAPI com código estável (RN07). O corpo cru da
 resposta do provedor nunca chega ao usuário.
 """
+
+import json
+import logging
+from collections.abc import Iterator
 
 import httpx
 
@@ -18,14 +25,20 @@ from app.erros import (
     ia_tempo_limite,
 )
 
-# Confirme o nome do modelo no painel do Google antes do teste real: os modelos
-# do Gemini mudam de nome com o tempo. Se a chamada voltar 404, troque só aqui.
-MODELO_GEMINI = "gemini-2.0-flash"
+logger = logging.getLogger(__name__)
+
+# Modelos do Gemini, em ordem de preferência. Se um estiver sobrecarregado, lento
+# ou tiver sido desativado pelo Google, o próximo da lista é usado.
+# Os nomes mudam com o tempo: se o log mostrar 404, troque só aqui.
+MODELOS_GEMINI = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 
 URL_GEMINI = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
-    f"{MODELO_GEMINI}:generateContent"
+    "{modelo}:streamGenerateContent?alt=sse"
 )
+
+# Falhas do modelo (e não do pedido): vale tentar o próximo da lista.
+STATUS_TENTAR_OUTRO = {404, 500, 502, 503, 504}
 
 # Provedores com API compatível com a da OpenAI (mesmo formato de corpo).
 COMPATIVEIS_OPENAI = {
@@ -54,39 +67,65 @@ def _tratar_falha_transporte(exc: httpx.HTTPError) -> None:
 
 
 def _tratar_status(resposta: httpx.Response) -> None:
+    # Só no log do servidor: ajuda a descobrir o motivo de um 400/404 do provedor.
+    logger.warning(
+        "Provedor de IA respondeu %s: %s", resposta.status_code, resposta.text[:800]
+    )
     if resposta.status_code == 429:
         raise ia_limite_requisicoes()
-    if resposta.status_code in (401, 403):
+    # O Gemini responde 400 (e não 401) quando a chave é inválida.
+    if resposta.status_code in (401, 403) or "API_KEY_INVALID" in resposta.text:
         raise ia_indisponivel("A chave do provedor de IA foi recusada")
+    if resposta.status_code in (500, 502, 503, 504):
+        raise ia_indisponivel(
+            "A IA está sobrecarregada no momento. Tente novamente em instantes"
+        )
     raise ia_resposta_invalida(
         f"O provedor de IA respondeu com status {resposta.status_code}"
     )
 
 
-def _extrair_texto_gemini(payload: dict) -> str:
+def _ler_eventos(resposta: httpx.Response) -> Iterator[dict]:
+    """Lê os eventos `data: {...}` que os provedores enviam durante o streaming."""
+    for linha in resposta.iter_lines():
+        if not linha.startswith("data:"):
+            continue
+        dado = linha[len("data:") :].strip()
+        if dado == "[DONE]":
+            return
+        try:
+            evento = json.loads(dado)
+        except ValueError:
+            raise ia_resposta_invalida()
+        if not isinstance(evento, dict):
+            raise ia_resposta_invalida()
+        if "error" in evento:
+            logger.warning("Provedor de IA falhou no meio da resposta: %s", dado[:800])
+            raise ia_indisponivel()
+        yield evento
+
+
+def _texto_gemini(evento: dict) -> str:
+    # O último evento pode vir sem texto (só com o motivo do fim da resposta).
     try:
-        partes = payload["candidates"][0]["content"]["parts"]
+        partes = evento["candidates"][0]["content"]["parts"]
     except (KeyError, IndexError, TypeError):
-        raise ia_resposta_invalida()
-    texto = "".join(
-        parte.get("text", "") for parte in partes if isinstance(parte, dict)
-    ).strip()
-    if not texto:
-        raise ia_resposta_invalida()
-    return texto
+        return ""
+    return "".join(
+        parte.get("text", "")
+        for parte in partes
+        if isinstance(parte, dict) and not parte.get("thought")
+    )
 
 
-def _extrair_texto_openai(payload: dict) -> str:
+def _texto_openai(evento: dict) -> str:
     try:
-        texto = payload["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError):
-        raise ia_resposta_invalida()
-    if not texto or not texto.strip():
-        raise ia_resposta_invalida()
-    return texto.strip()
+        return evento["choices"][0]["delta"].get("content") or ""
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return ""
 
 
-def _chamar_gemini(sistema: str | None, mensagens: list[dict]) -> str:
+def _transmitir_gemini(sistema: str | None, mensagens: list[dict]) -> Iterator[str]:
     if not settings.GEMINI_API_KEY:
         raise ia_indisponivel("A geração por IA não está configurada neste ambiente")
 
@@ -106,28 +145,47 @@ def _chamar_gemini(sistema: str | None, mensagens: list[dict]) -> str:
     if sistema:
         corpo["systemInstruction"] = {"parts": [{"text": sistema}]}
 
-    try:
-        with httpx.Client(timeout=settings.IA_TIMEOUT_SEGUNDOS) as cliente:
-            resposta = cliente.post(
-                URL_GEMINI,
-                json=corpo,
-                headers={
-                    "x-goog-api-key": settings.GEMINI_API_KEY,
-                    "Content-Type": "application/json",
-                },
+    # O tempo limite é dividido entre os modelos, para a espera total não crescer.
+    tempo_limite = settings.IA_TIMEOUT_SEGUNDOS / len(MODELOS_GEMINI)
+    with httpx.Client(timeout=tempo_limite) as cliente:
+        for modelo in MODELOS_GEMINI:
+            ultimo = modelo == MODELOS_GEMINI[-1]
+            comecou = False
+            try:
+                with cliente.stream(
+                    "POST",
+                    URL_GEMINI.format(modelo=modelo),
+                    json=corpo,
+                    headers={"x-goog-api-key": settings.GEMINI_API_KEY},
+                ) as resposta:
+                    if resposta.status_code == 200:
+                        for evento in _ler_eventos(resposta):
+                            texto = _texto_gemini(evento)
+                            if texto:
+                                comecou = True
+                                yield texto
+                        return
+                    resposta.read()
+            except httpx.HTTPError as exc:
+                logger.warning("Gemini %s falhou: %s", modelo, type(exc).__name__)
+                # Com parte do texto já enviada, recomeçar em outro modelo
+                # misturaria duas respostas.
+                if ultimo or comecou:
+                    _tratar_falha_transporte(exc)
+                continue
+
+            if ultimo or resposta.status_code not in STATUS_TENTAR_OUTRO:
+                _tratar_status(resposta)
+            logger.warning(
+                "Gemini %s respondeu %s, tentando o próximo modelo",
+                modelo,
+                resposta.status_code,
             )
-    except httpx.HTTPError as exc:
-        _tratar_falha_transporte(exc)
-        raise  # inalcançável, mantém o type checker satisfeito
-
-    if resposta.status_code != 200:
-        _tratar_status(resposta)
-    return _extrair_texto_gemini(resposta.json())
 
 
-def _chamar_compativel_openai(
+def _transmitir_compativel_openai(
     identificador: str, sistema: str | None, mensagens: list[dict]
-) -> str:
+) -> Iterator[str]:
     chave = _chave_openai(identificador)
     if not chave:
         raise ia_indisponivel(
@@ -149,37 +207,60 @@ def _chamar_compativel_openai(
         ),
         "temperature": settings.IA_TEMPERATURA,
         "max_tokens": settings.IA_MAX_TOKENS,
+        "stream": True,
     }
 
     try:
-        with httpx.Client(timeout=settings.IA_TIMEOUT_SEGUNDOS) as cliente:
-            resposta = cliente.post(
+        with (
+            httpx.Client(timeout=settings.IA_TIMEOUT_SEGUNDOS) as cliente,
+            cliente.stream(
+                "POST",
                 config["url"],
                 json=corpo,
-                headers={
-                    "Authorization": f"Bearer {chave}",
-                    "Content-Type": "application/json",
-                },
-            )
+                headers={"Authorization": f"Bearer {chave}"},
+            ) as resposta,
+        ):
+            if resposta.status_code != 200:
+                resposta.read()
+                _tratar_status(resposta)
+            for evento in _ler_eventos(resposta):
+                texto = _texto_openai(evento)
+                if texto:
+                    yield texto
     except httpx.HTTPError as exc:
         _tratar_falha_transporte(exc)
-        raise
 
-    if resposta.status_code != 200:
-        _tratar_status(resposta)
-    return _extrair_texto_openai(resposta.json())
+
+def gerar_texto_em_partes(
+    identificador: str, sistema: str | None, mensagens: list[dict]
+) -> Iterator[str]:
+    """Chama o provedor e devolve o texto em pedaços, conforme ele é escrito.
+
+    `mensagens` é uma lista de {"papel": "usuario" | "assistente", "conteudo": str}
+    em ordem cronológica, já incluindo a mensagem atual do usuário.
+    Levanta ErroAPI em qualquer falha, inclusive no meio da resposta.
+    """
+    if identificador == "gemini":
+        partes = _transmitir_gemini(sistema, mensagens)
+    elif identificador in COMPATIVEIS_OPENAI:
+        partes = _transmitir_compativel_openai(identificador, sistema, mensagens)
+    else:
+        raise ia_provedor_nao_implementado(identificador)
+
+    tem_texto = False
+    for parte in partes:
+        if not tem_texto:
+            parte = parte.lstrip()  # a resposta não começa com linha em branco
+            if not parte:
+                continue
+            tem_texto = True
+        yield parte
+    if not tem_texto:
+        raise ia_resposta_invalida()
 
 
 def gerar_texto(
     identificador: str, sistema: str | None, mensagens: list[dict]
 ) -> str:
-    """Chama o provedor e devolve o texto. Levanta ErroAPI em qualquer falha.
-
-    `mensagens` é uma lista de {"papel": "usuario" | "assistente", "conteudo": str}
-    em ordem cronológica, já incluindo a mensagem atual do usuário.
-    """
-    if identificador == "gemini":
-        return _chamar_gemini(sistema, mensagens)
-    if identificador in COMPATIVEIS_OPENAI:
-        return _chamar_compativel_openai(identificador, sistema, mensagens)
-    raise ia_provedor_nao_implementado(identificador)
+    """Igual a `gerar_texto_em_partes`, mas devolve o texto completo de uma vez."""
+    return "".join(gerar_texto_em_partes(identificador, sistema, mensagens)).strip()

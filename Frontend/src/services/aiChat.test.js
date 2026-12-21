@@ -77,3 +77,40 @@ describe("aiChat (rota real)", () => {
     await expect(pedido).rejects.toMatchObject({ name: "AbortError" });
   });
 });
+
+describe("aiChat (resposta aos poucos)", () => {
+  const bytes = new TextEncoder();
+  // Entrega os pedaços como a rede entregaria, sem respeitar o fim das linhas.
+  const streaming = (...pedacos) => new Response(new ReadableStream({
+    start(controller) {
+      pedacos.forEach(p => controller.enqueue(typeof p === "string" ? bytes.encode(p) : p));
+      controller.close();
+    },
+  }), { status: 200, headers: { "Content-Type": "application/x-ndjson" } });
+  const linha = (evento) => `${JSON.stringify(evento)}\n`;
+  const pedirCom = (onText) => generateReply({ conversationId: 7, text: "oi", token: "tok", onText });
+
+  it("entrega o texto acumulado e devolve a mensagem gravada", async () => {
+    const tudo = bytes.encode(
+      linha({ tipo: "texto", texto: "Olá, " }) + linha({ tipo: "texto", texto: "São João" })
+      + linha({ tipo: "fim", mensagem: { id_mensagem: 5, conteudo: "Olá, São João" } }),
+    );
+    // Um byte por vez: corta linhas e letras acentuadas no meio.
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(streaming(...Array.from(tudo, b => new Uint8Array([b])))));
+    const onText = vi.fn();
+    await expect(pedirCom(onText)).resolves.toEqual({ id: 5, text: "Olá, São João" });
+    expect(onText.mock.calls).toEqual([["Olá, "], ["Olá, São João"]]);
+  });
+
+  it("erro no meio da resposta mostra a mensagem do servidor", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(streaming(
+      linha({ tipo: "texto", texto: "Olá" }), linha({ tipo: "erro", status: 503, detail: "A IA está sobrecarregada" }),
+    )));
+    await expect(pedirCom()).rejects.toMatchObject({ status: 503, retryable: true, message: "A IA está sobrecarregada" });
+  });
+
+  it("conexão encerrada antes do fim vira erro com nova tentativa", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(streaming(linha({ tipo: "texto", texto: "Olá" }))));
+    await expect(pedirCom()).rejects.toMatchObject({ retryable: true, message: expect.stringMatching(/interrompida/) });
+  });
+});

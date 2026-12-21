@@ -1,13 +1,25 @@
+import json
+import logging
+import queue
+import threading
+from collections.abc import Iterator
 from typing import List
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database.session import SessionLocal
 from app.dependencias import get_usuario_logado
-from app.erros import dados_invalidos, ia_modelo_sem_texto, nao_encontrado
+from app.erros import (
+    ErroAPI,
+    dados_invalidos,
+    ia_indisponivel,
+    ia_modelo_sem_texto,
+    nao_encontrado,
+)
 from app.models.brand_kits import BrandKit
 from app.models.conversas import Conversa
 from app.models.ferramentas_ia import FerramentaIA
@@ -24,10 +36,15 @@ from app.schemas.conversas import (
     MensagemRead,
 )
 from app.schemas.ia import GeracaoRequest, GeracaoResposta
-from app.services.ia_provider import gerar_texto
+from app.services.ia_provider import gerar_texto, gerar_texto_em_partes
 from app.services.prompt_ia import montar_prompt_sistema
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/conversas", tags=["Conversas"])
+
+# Resposta aos poucos: uma linha JSON por evento (ver `_linhas_da_resposta`).
+TIPO_STREAMING = "application/x-ndjson"
 
 # Quantas mensagens anteriores vão junto no prompt. Sem esse corte, uma conversa
 # longa estoura o contexto do modelo e o custo por chamada sobe sem ganho.
@@ -339,6 +356,76 @@ def adicionar_mensagem(
     return mensagem
 
 
+def _gravar_resposta(db: Session, id_conversa: int, texto: str) -> MensagemRead:
+    """Grava a resposta do assistente e sobe a conversa na lista de recentes."""
+    conversa = db.get(Conversa, id_conversa)
+    if conversa is None:  # excluída enquanto a IA respondia
+        raise nao_encontrado("Conversa")
+    mensagem = Mensagem(id_conversa=id_conversa, papel="assistente", conteudo=texto)
+    db.add(mensagem)
+    conversa.data_atualizacao = func.now()
+    db.commit()
+    db.refresh(mensagem)
+    return MensagemRead.model_validate(mensagem)
+
+
+def _gerar_e_gravar(
+    id_conversa: int, identificador: str, sistema: str | None, historico: list[dict]
+) -> Iterator[tuple[str, object]]:
+    """Devolve ("texto", str)... e termina com ("fim", MensagemRead) ou ("erro", ErroAPI).
+
+    A geração roda em uma thread própria, com a sua sessão do banco: se o usuário
+    trocar de conversa ou fechar a página no meio, a resposta ainda é gravada.
+    """
+    eventos: queue.Queue = queue.Queue()
+
+    def trabalhar() -> None:
+        try:
+            partes = []
+            for parte in gerar_texto_em_partes(identificador, sistema, historico):
+                partes.append(parte)
+                eventos.put(("texto", parte))
+            with SessionLocal() as db:
+                gravada = _gravar_resposta(db, id_conversa, "".join(partes).strip())
+            eventos.put(("fim", gravada))
+        except ErroAPI as erro:
+            eventos.put(("erro", erro))
+        except Exception:
+            logger.exception("Falha inesperada ao gerar a resposta da IA")
+            eventos.put(("erro", ia_indisponivel()))
+
+    threading.Thread(target=trabalhar, daemon=True).start()
+    while True:
+        evento = eventos.get()
+        yield evento
+        if evento[0] != "texto":
+            return
+
+
+def _linhas_da_resposta(
+    primeiro: tuple[str, object], demais: Iterator[tuple[str, object]]
+) -> Iterator[str]:
+    """Converte os eventos em linhas JSON:
+
+    {"tipo": "texto", "texto": "..."}        um pedaço da resposta
+    {"tipo": "fim", "mensagem": {...}}       mensagem gravada (MensagemRead)
+    {"tipo": "erro", "status": 503, ...}     falha no meio; nada foi gravado
+    """
+
+    def linha(tipo: str, valor) -> str:
+        if tipo == "texto":
+            corpo = {"tipo": tipo, "texto": valor}
+        elif tipo == "fim":
+            corpo = {"tipo": tipo, "mensagem": valor.model_dump(mode="json")}
+        else:
+            corpo = {"tipo": tipo, "status": valor.status_code, **valor.corpo()}
+        return json.dumps(corpo, ensure_ascii=False) + "\n"
+
+    yield linha(*primeiro)
+    for evento in demais:
+        yield linha(*evento)
+
+
 @router.post(
     "/{id_conversa}/gerar",
     response_model=GeracaoResposta,
@@ -346,6 +433,11 @@ def adicionar_mensagem(
     description=(
         "Chama o provedor de IA com o contexto da conversa, grava a resposta do "
         "assistente e a devolve.\n\n"
+        "**Resposta aos poucos:** com o cabeçalho `Accept: application/x-ndjson`, o "
+        "texto chega conforme é escrito, uma linha JSON por evento: "
+        "`{\"tipo\": \"texto\", \"texto\": ...}` e, no fim, "
+        "`{\"tipo\": \"fim\", \"mensagem\": ...}`. Se falhar depois de começar, a "
+        "última linha é `{\"tipo\": \"erro\", \"status\", \"detail\", \"codigo\"}`.\n\n"
         "**Premissa:** o front já salvou a mensagem do usuário em "
         "`POST /conversas/{id_conversa}/mensagens`. Esta rota não duplica "
         "essa mensagem, usa o `conteudo` recebido apenas como prompt.\n\n"
@@ -370,6 +462,7 @@ def adicionar_mensagem(
 def gerar_resposta(
     id_conversa: int,
     dados: GeracaoRequest,
+    request: Request,
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_logado),
 ):
@@ -390,23 +483,22 @@ def gerar_resposta(
     prompt_sistema = montar_prompt_sistema(conversa, brand_kit, projeto)
     historico = _historico_para_prompt(db, conversa, dados.conteudo)
 
+    identificador = ferramenta.identificador_externo or str(ferramenta.id_ferramenta)
+
     # Toda falha do provedor vira ErroAPI com código estável (RN07) lá dentro.
     # Se levantar, nada é gravado: a conversa fica só com a pergunta do usuário.
-    texto = gerar_texto(
-        ferramenta.identificador_externo or str(ferramenta.id_ferramenta),
-        prompt_sistema,
-        historico,
-    )
+    if TIPO_STREAMING not in request.headers.get("accept", ""):
+        texto = gerar_texto(identificador, prompt_sistema, historico)
+        return GeracaoResposta(mensagem=_gravar_resposta(db, id_conversa, texto))
 
-    mensagem = Mensagem(
-        id_conversa=conversa.id_conversa,
-        papel="assistente",
-        conteudo=texto,
+    db.close()  # devolve a conexão ao pool enquanto a IA escreve
+    eventos = _gerar_e_gravar(id_conversa, identificador, prompt_sistema, historico)
+    # Espera o primeiro evento: se já for erro, responde com o status HTTP certo.
+    primeiro = next(eventos)
+    if primeiro[0] == "erro":
+        raise primeiro[1]
+    return StreamingResponse(
+        _linhas_da_resposta(primeiro, eventos),
+        media_type=TIPO_STREAMING,
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
-    db.add(mensagem)
-    # Mesma atualização da rota /mensagens, para a conversa subir na lista
-    conversa.data_atualizacao = func.now()
-    db.commit()
-    db.refresh(mensagem)
-
-    return GeracaoResposta(mensagem=MensagemRead.model_validate(mensagem))
