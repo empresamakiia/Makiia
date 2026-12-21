@@ -50,8 +50,11 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange, mod
   const searchRef = useRef(null);
   const isSheet = useIsSheet();
   const selected = models.find((model) => model.id === selectedId);
-  const hasOther = models.some((m) => m.category === OTHER_CATEGORY);
-  const categories = useMemo(() => (hasOther ? [...CATEGORIES, OTHER_CATEGORY] : CATEGORIES), [hasOther]);
+  // Só as categorias que têm alguma IA; com uma só, os filtros nem aparecem.
+  const categories = useMemo(
+    () => [...CATEGORIES, OTHER_CATEGORY].filter((c) => models.some((m) => m.category === c)),
+    [models],
+  );
 
   // Esc fecha; clique fora fecha; o foco vai para a busca ao abrir.
   useEffect(() => {
@@ -154,13 +157,13 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange, mod
             <label className="ai-search">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
               <span className="mk-sr-only">Buscar IA</span>
-              <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome ou uso (ex.: vídeo, voz, cartaz)" />
+              <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome ou uso (ex.: campanha)" />
               {query && (
                 <button type="button" onClick={() => setQuery("")} aria-label="Limpar busca">×</button>
               )}
             </label>
 
-            <div className="ai-filters" role="group" aria-label="Filtrar por categoria">
+            {categories.length > 1 && <div className="ai-filters" role="group" aria-label="Filtrar por categoria">
               {["Todas", ...categories].map((c) => (
                 <button
                   type="button"
@@ -175,7 +178,7 @@ export default function AiPicker({ selectedId, onSelect, open, onOpenChange, mod
                   <span className="ai-count">{counts[c]}</span>
                 </button>
               ))}
-            </div>
+            </div>}
 
             <div className="ai-results">
               {status === "loading" && (
