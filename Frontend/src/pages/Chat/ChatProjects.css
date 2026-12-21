@@ -1,0 +1,175 @@
+/* Projetos dentro do chat e barra lateral recolhível. */
+
+/* ---------- Botão "Projetos" da barra lateral ---------- */
+.mk-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  height: 42px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: #15121c;
+  text-align: left;
+}
+
+.mk-shell .mk-nav-btn {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mk-nav-btn:hover,
+.mk-nav-btn[aria-current="page"] {
+  border-color: #6f52a3;
+  background: #231a30;
+}
+
+.mk-nav-btn small {
+  min-width: 22px;
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: #2b2138;
+  color: #c9bdd8;
+  font-size: 11px;
+  text-align: center;
+}
+
+.mk-nav-btn + .mk-search {
+  margin-top: 8px;
+}
+
+/* ---------- Barra lateral recolhida ---------- */
+/* A barra mantém a largura e desliza para fora, presa à borda direita da coluna,
+   para o conteúdo não se espremer durante a animação. */
+@media (min-width: 821px) {
+  .mk-shell > .mk-sidebar {
+    justify-self: end;
+    width: 258px;
+    transition: visibility 0.28s;
+  }
+
+  .mk-shell.side-closed {
+    --side-w: 0px;
+  }
+
+  .mk-shell.side-closed > .mk-sidebar {
+    visibility: hidden;
+  }
+
+  .mk-shell.side-closed .mk-menu-open {
+    display: grid;
+  }
+}
+
+@media (min-width: 821px) and (max-width: 1180px) {
+  .mk-shell > .mk-sidebar {
+    width: 244px;
+  }
+}
+
+/* ---------- Tela de projetos no lugar da conversa ---------- */
+.mk-chat-view {
+  display: contents;
+}
+
+.mk-chat-view[hidden],
+.mk-header-actions[hidden] {
+  display: none;
+}
+
+.mk-view-btn {
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid #382e45;
+  border-radius: 999px;
+  background: transparent;
+  white-space: nowrap;
+}
+
+.mk-shell .mk-view-btn {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mk-view-btn:hover {
+  border-color: #6f52a3;
+  transform: scale(1.03);
+}
+
+.mk-view-btn.is-primary {
+  border: 0;
+  background: linear-gradient(90deg, #633afa, #ce3e76 55%, #ff8a4a);
+}
+
+.pj-shell.pj-embed {
+  flex: 1;
+  min-height: 0;
+  padding: 26px var(--gutter) 40px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: #392d47 transparent;
+}
+
+.pj-shell.pj-embed > * {
+  width: min(1040px, 100%);
+  margin-inline: auto;
+}
+
+.pj-shell.pj-embed > .pj-form {
+  width: min(640px, 100%);
+}
+
+/* O cartão inteiro abre o projeto; editar e excluir ficam por cima */
+.pj-embed .pj-card {
+  position: relative;
+}
+
+.pj-card-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pj-card-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+
+.mk-shell .pj-card-open:focus-visible {
+  outline: none;
+}
+
+.pj-card-open:focus-visible::after {
+  outline: 2px solid #9b70ff;
+  outline-offset: 2px;
+}
+
+.pj-embed .pj-card-actions {
+  position: relative;
+  z-index: 1;
+  opacity: 1;
+}
+
+@container conversa (max-width: 520px) {
+  .mk-view-btn {
+    padding: 0 12px;
+  }
+
+  .mk-head-title small,
+  .mk-view-btn span {
+    display: none;
+  }
+}

@@ -129,6 +129,7 @@
 }
 
 .mk-side-title .mk-side-add {
+    padding: 0;
     display: inline-grid;
     place-items: center;
     width: 22px;

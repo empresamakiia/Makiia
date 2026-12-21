@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback, useSyncExternalStore } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useMatch, useNavigate, useSearchParams } from "react-router-dom";
 import "./Chat.css";
 import "./ChatLayout.css";
 import AiPicker from "./AiPicker";
@@ -9,11 +9,14 @@ import ChatWelcome from "./ChatWelcome";
 import ConversationList from "./ConversationList";
 import { sortByRecent } from "./conversationGroups";
 import "./ChatStates.css";
+import "./ChatProjects.css";
+import Projetos from "../Projetos/Projetos";
+import ProjetoForm from "../Projetos/ProjetoForm";
 import { generateReply, isAiMock } from "../../services/aiChat";
 import Logo from "../../components/Logo/Logo.jsx";
 import { getToken } from "../../services/auth";
 import { listConversations, getConversation, createConversation, updateConversation, deleteConversation, addMessage } from "../../services/conversations";
-import { listProjects } from "../../services/projects";
+import { deleteProject, listProjects } from "../../services/projects";
 import { listBrandKits } from "../../services/brandKits";
 const initialMessages = [
   {
@@ -60,12 +63,22 @@ const modePlaceholders = {
   Post: "Sobre o que é o post?",
   Identidade: "Conte sobre a marca e o que ela deve transmitir",
 };
-// Acima desta largura o brand kit fica fixo ao lado do chat (ver ChatLayout.css).
-const WIDE_QUERY = "(min-width: 1181px)";
-const subscribeWide = (callback) => {
-  const media = window.matchMedia(WIDE_QUERY);
-  media.addEventListener("change", callback);
-  return () => media.removeEventListener("change", callback);
+const watchMedia = (query) => [
+  (callback) => {
+    const media = window.matchMedia(query);
+    media.addEventListener("change", callback);
+    return () => media.removeEventListener("change", callback);
+  },
+  () => window.matchMedia(query).matches,
+];
+// Larguras em que os painéis deixam de ser fixos e viram gavetas (ver ChatLayout.css).
+const WIDE = watchMedia("(min-width: 1181px)"); // brand kit fixo
+const SIDE_DRAWER = watchMedia("(max-width: 820px)"); // barra lateral em gaveta
+// Telas de projetos: aparecem no lugar da conversa, com a barra lateral mantida.
+const projectViews = {
+  lista: { title: "Projetos", subtitle: "Organize suas conversas por cliente, campanha ou marca" },
+  novo: { title: "Novo projeto", subtitle: "Agrupe as conversas de uma marca ou campanha" },
+  editar: { title: "Editar projeto", subtitle: "Altere as informações do projeto" },
 };
 const toolOptions = [
   {
@@ -213,11 +226,22 @@ export default function Chat() {
   const [draft, setDraft] = useState("");
   const [activeProject, setActiveProject] = useState(() => readSession()?.token ? "Nova conversa" : "Identidade Braza");
   // No desktop o brand kit começa aberto; em telas menores é uma gaveta que começa fechada.
-  const isWide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE_QUERY).matches);
+  const isWide = useSyncExternalStore(...WIDE);
   const [brandDocked, setBrandDocked] = useState(true);
   const [brandDrawer, setBrandDrawer] = useState(false);
-  const brandOpen = isWide ? brandDocked : brandDrawer;
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const editMatch = useMatch("/projetos/:id/editar");
+  let projectsView = null; // null (conversa) | lista | novo | editar
+  if (editMatch) projectsView = "editar";
+  else if (pathname.startsWith("/projetos/novo")) projectsView = "novo";
+  else if (pathname.startsWith("/projetos")) projectsView = "lista";
+  // O brand kit pertence à conversa: nas telas de projetos ele sai de cena.
+  const brandOpen = !projectsView && (isWide ? brandDocked : brandDrawer);
   const setBrandOpen = isWide ? setBrandDocked : setBrandDrawer;
+  // A barra lateral recolhe como o brand kit; no celular ela já é uma gaveta.
+  const isSideDrawer = useSyncExternalStore(...SIDE_DRAWER);
+  const [sideDocked, setSideDocked] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [search, setSearch] = useState("");
@@ -228,14 +252,15 @@ export default function Chat() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const activeRequest = useRef(0);
   // ?c=<id> na URL mantém a conversa aberta ao recarregar a página ou compartilhar o link.
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const initialConversationId = useRef(Number(searchParams.get("c"))
     || null);
-  // ?projeto=<id> guarda o projeto selecionado. Vem da barra lateral ou do botão
-  // "Nova conversa" da tela de Projetos.
+  // ?projeto=<id> guarda o projeto selecionado na barra lateral ou na tela de Projetos.
   const projectFromUrl = Number(searchParams.get("projeto")) || null;
   const [projects, setProjects] = useState([]);
   const [projectsStatus, setProjectsStatus] = useState("loading"); // loading | ready | error
+  const [projectsReload, setProjectsReload] = useState(0);
+  const projectLinkChecked = useRef(false);
   // Marca: a da conversa aberta fica salva nela. Numa conversa nova, a escolha fica em
   // ?marca=<id> até a primeira mensagem (também é assim que chega da tela de Brand kits).
   const brandFromUrl = Number(searchParams.get("marca")) || null;
@@ -346,21 +371,6 @@ export default function Chat() {
     }
     let cancelled = false;
     setHistoryLoading(true);
-    setProjectsStatus("loading");
-    // Carrega em paralelo: uma falha nos projetos não atrapalha o histórico.
-    listProjects(getToken())
-      .then(items => {
-        if (cancelled) return;
-        setProjects(items);
-        setProjectsStatus("ready");
-        if (projectFromUrl && !items.some(p => p.id_projeto === projectFromUrl))
-          setNotice("O projeto deste link não foi encontrado.");
-      })
-      .catch(error => {
-        if (cancelled) return;
-        setProjectsStatus("error");
-        handleSessionError(error);
-      });
     listConversations(session.token)
       .then(items => {
         if (cancelled) return;
@@ -373,10 +383,35 @@ export default function Chat() {
       .catch(error => { if (!cancelled && !handleSessionError(error)) setNotice(`Histórico: ${error.message}`); })
       .finally(() => { if (!cancelled) setHistoryLoading(false); });
     return () => { cancelled = true; };
-    // openConversation, handleSessionError e projectFromUrl (só o valor inicial
-    // interessa) não mudam o que este efeito precisa.
+    // openConversation e handleSessionError não mudam o que este efeito precisa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.token]);
+  // Separado do histórico: uma falha nos projetos não atrapalha as conversas.
+  useEffect(() => {
+    if (!session?.token) return;
+    let cancelled = false;
+    listProjects(session.token)
+      .then(items => {
+        if (cancelled) return;
+        setProjects(items);
+        setProjectsStatus("ready");
+        if (!projectLinkChecked.current && projectFromUrl && !items.some(p => p.id_projeto === projectFromUrl))
+          setNotice("O projeto deste link não foi encontrado.");
+        projectLinkChecked.current = true;
+      })
+      .catch(error => {
+        if (cancelled) return;
+        setProjectsStatus("error");
+        handleSessionError(error);
+      });
+    return () => { cancelled = true; };
+    // projectFromUrl: só o valor inicial interessa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.token, projectsReload]);
+  // Projetos exigem conta: sem sessão (ou se ela expirar ali), vai para o login.
+  useEffect(() => {
+    if (projectsView && !loggedIn) navigate("/login", { replace: true });
+  }, [projectsView, loggedIn, navigate]);
   useEffect(() => {
     if (!session?.token) return;
     let cancelled = false;
@@ -393,17 +428,18 @@ export default function Chat() {
     return () => { cancelled = true; };
   }, [session?.token, brandKitsReload]);
   /**
-   * Coloca ou tira parâmetros da URL, mantendo os outros e sem criar uma entrada
-   * nova no histórico do navegador. Parte da URL atual, e não de `searchParams`,
-   * porque pode ser chamada depois de um await, quando aquele valor já está velho.
+   * Coloca ou tira parâmetros da URL, mantendo os outros. Só cria uma entrada nova no
+   * histórico do navegador quando também troca de tela (`path`). Parte da URL atual, e
+   * não de `searchParams`, porque pode ser chamada depois de um await, quando aquele
+   * valor já está velho.
    */
-  function setUrlParams(values) {
+  function setUrlParams(values, path = window.location.pathname) {
     const next = new URLSearchParams(window.location.search);
     for (const [name, value] of Object.entries(values)) {
       if (value) next.set(name, String(value));
       else next.delete(name);
     }
-    setSearchParams(next, { replace: true });
+    navigate({ pathname: path, search: next.toString() }, { replace: path === window.location.pathname });
   }
   /**
    * ?c=<id>: conversa aberta. O ?projeto continua, para manter o filtro; o ?marca sai,
@@ -412,9 +448,58 @@ export default function Chat() {
   function syncConversationInUrl(id) {
     setUrlParams({ c: id, marca: null });
   }
-  /** Seleciona o projeto (filtra "Recentes"); clicar de novo no mesmo limpa o filtro. */
-  function toggleProject(id) {
-    setUrlParams({ projeto: id === selectedProjectId ? null : id });
+  /** Troca entre a conversa e as telas de projetos, mantendo os parâmetros da URL. */
+  function goTo(path) {
+    if (path !== window.location.pathname) setUrlParams({}, path);
+    setMobileMenu(false);
+  }
+  function openProjects() {
+    if (!loggedIn) {
+      setNotice("Entre na sua conta para organizar suas conversas em projetos.");
+      return;
+    }
+    goTo("/projetos");
+  }
+  /**
+   * Abre o chat dentro do projeto: "Recentes" mostra só as conversas dele e as novas
+   * entram nele. Se a conversa aberta é de outro projeto, começa uma nova.
+   */
+  function openProject(id) {
+    const current = conversations.find(c => c.id_conversa === activeConversationId);
+    if (activeConversationId && current?.id_projeto !== id && !loading) resetActiveConversation();
+    setUrlParams({ projeto: id }, "/chat");
+    setMobileMenu(false);
+  }
+  function handleProjectSaved(saved, editing) {
+    setProjects(old => editing
+      ? old.map(p => p.id_projeto === saved.id_projeto ? saved : p)
+      : [...old, saved]);
+    if (projectsStatus !== "ready") setProjectsReload(k => k + 1);
+    if (editing) {
+      setNotice("Projeto atualizado.");
+      goTo("/projetos");
+    } else {
+      setNotice(`Projeto "${saved.nome}" criado.`);
+      openProject(saved.id_projeto);
+    }
+  }
+  /** Chamada pela tela de Projetos. Relança o erro para a confirmação continuar aberta. */
+  async function removeProject(project) {
+    const id = project.id_projeto;
+    try {
+      await deleteProject(id, getToken());
+    } catch (error) {
+      if (handleSessionError(error)) throw error;
+      if (error.status !== 404) {
+        setNotice(`Não foi possível excluir: ${error.message}`);
+        throw error;
+      }
+      // 404: já não existia no servidor; segue removendo da lista.
+    }
+    setProjects(old => old.filter(p => p.id_projeto !== id));
+    setConversations(old => old.map(c => c.id_projeto === id ? { ...c, id_projeto: null } : c));
+    if (new URLSearchParams(window.location.search).get("projeto") === String(id)) setUrlParams({ projeto: null });
+    setNotice(`Projeto "${project.nome}" excluído.`);
   }
   /** Associa a marca à conversa aberta ou guarda a escolha para a conversa nova. */
   async function selectBrandKit(id) {
@@ -440,6 +525,7 @@ export default function Chat() {
   function resetActiveConversation() {
     replyAbort.current?.abort();
     ++activeRequest.current;
+    setHistoryLoading(false); // a abertura que estava em andamento foi descartada
     setActiveConversationId(null);
     setActiveProject("Nova conversa");
     setMessages([]);
@@ -499,6 +585,7 @@ export default function Chat() {
       return;
     }
     if (loading) return;
+    goTo("/chat");
     resetActiveConversation();
     setDraft("");
     setMobileMenu(false);
@@ -719,7 +806,7 @@ export default function Chat() {
     composerInput.current?.focus();
   };
   return (
-    <div className={`mk-shell ${isWide && brandOpen ? "has-brand" : ""}`}>
+    <div className={`mk-shell ${isWide && brandOpen ? "has-brand" : ""} ${sideDocked ? "" : "side-closed"}`}>
       {(mobileMenu || (!isWide && brandOpen)) && (
         <button
           type="button"
@@ -731,15 +818,32 @@ export default function Chat() {
       <aside className={`mk-sidebar ${mobileMenu ? "is-open" : ""}`}>
         <div className="mk-sidebar-top">
           <a className="mk-brand-logo mk-brand-home" href="/" aria-label="MAKIIA, página inicial">
-            <Logo size={30} />
-            <small>Studio criativo</small>
+            <Logo size={38} showName={false} />
           </a>
+          <button
+            type="button"
+            className="mk-icon-action mk-side-close"
+            aria-label="Recolher barra lateral"
+            title="Recolher barra lateral"
+            onClick={() => (isSideDrawer ? setMobileMenu(false) : setSideDocked(false))}
+          >
+            <AppIcon name="close" size={15} />
+          </button>
           <button
             className="mk-new-btn"
             onClick={newConversation}
             disabled={loading}
           >
             <AppIcon name="plus" /> Nova conversa
+          </button>
+          <button
+            type="button"
+            className="mk-nav-btn"
+            aria-current={projectsView ? "page" : undefined}
+            onClick={openProjects}
+          >
+            <AppIcon name="folder" /> Projetos
+            {loggedIn && projectsStatus === "ready" && projects.length > 0 && <small>{projects.length}</small>}
           </button>
           <label className="mk-search">
             <input
@@ -756,10 +860,11 @@ export default function Chat() {
             <p className="mk-side-title">
               Projetos de marca
               <span className="mk-side-actions">
-                <Link to="/projetos">Ver todos</Link>
-                <Link to="/projetos/novo" className="mk-side-add" aria-label="Criar projeto" title="Criar projeto">
-                  <AppIcon name="plus" size={13} />
-                </Link>
+                {loggedIn && (
+                  <button type="button" className="mk-side-add" aria-label="Criar projeto" title="Criar projeto" onClick={() => goTo("/projetos/novo")}>
+                    <AppIcon name="plus" size={13} />
+                  </button>
+                )}
               </span>
             </p>
             {loggedIn && projectsStatus === "loading" && (
@@ -770,7 +875,7 @@ export default function Chat() {
             )}
             {loggedIn && projectsStatus === "ready" && projects.length === 0 && (
               <small className="mk-side-note">
-                Nenhum projeto ainda. <Link to="/projetos/novo">Criar projeto</Link>
+                Nenhum projeto ainda. <Link to={`/projetos/novo?${searchParams}`}>Criar projeto</Link>
               </small>
             )}
             {loggedIn && projectsStatus === "ready" && projects.length > 0 && visibleProjects.length === 0 && (
@@ -785,7 +890,9 @@ export default function Chat() {
                   key={project.id_projeto}
                   aria-pressed={selected}
                   title={project.nome}
-                  onClick={() => toggleProject(project.id_projeto)}
+                  onClick={() => (selected && !projectsView
+                    ? setUrlParams({ projeto: null })
+                    : openProject(project.id_projeto))}
                 >
                   <span className={`mk-project-dot dot-${project.dot}`} />
                   <span className="mk-project-name">{project.nome}</span>
@@ -829,7 +936,7 @@ export default function Chat() {
               search={search}
               loading={historyLoading}
               loggedIn={loggedIn}
-              onOpen={openConversation}
+              onOpen={(id) => { goTo("/chat"); openConversation(id); }}
               onRename={renameConversation}
               onDelete={removeConversation}
             />
@@ -847,7 +954,7 @@ export default function Chat() {
             <button
               type="button"
               aria-pressed={brandOpen}
-              onClick={() => { setBrandOpen(!brandOpen); setMobileMenu(false); }}
+              onClick={() => { goTo("/chat"); setBrandOpen(!brandOpen); }}
             >
               <AppIcon name="palette" /> Brand kit
             </button>
@@ -878,17 +985,34 @@ export default function Chat() {
             <button
               type="button"
               className="mk-icon-action mk-menu-open"
-              aria-label="Abrir menu"
-              onClick={() => setMobileMenu(true)}
+              aria-label="Abrir barra lateral"
+              title="Abrir barra lateral"
+              onClick={() => (isSideDrawer ? setMobileMenu(true) : setSideDocked(true))}
             >
               <AppIcon name="menu" />
             </button>
             <div>
-              <strong>{activeProject}</strong>
-              <small>{headerSubtitle}</small>
+              <strong>{projectsView ? projectViews[projectsView].title : activeProject}</strong>
+              <small>{projectsView ? projectViews[projectsView].subtitle : headerSubtitle}</small>
             </div>
           </div>
-          <div className="mk-header-actions">
+          {projectsView && (
+            <div className="mk-header-actions">
+              <button
+                type="button"
+                className="mk-view-btn"
+                onClick={() => goTo(projectsView === "lista" ? "/chat" : "/projetos")}
+              >
+                {projectsView === "lista" ? <>Voltar<span> ao chat</span></> : "Ver projetos"}
+              </button>
+              {projectsView === "lista" && (
+                <button type="button" className="mk-view-btn is-primary" onClick={() => goTo("/projetos/novo")}>
+                  Novo projeto
+                </button>
+              )}
+            </div>
+          )}
+          <div className="mk-header-actions" hidden={Boolean(projectsView)}>
             <button type="button" className="mk-head-btn" title="Compartilhar" aria-label="Compartilhar" onClick={shareLink}>
               <AppIcon name="share" size={15} /> <span>Compartilhar</span>
             </button>
@@ -931,6 +1055,34 @@ export default function Chat() {
             </div>
           </div>
         </header>
+        {projectsView && loggedIn && (
+          <div className="pj-shell pj-embed">
+            {projectsView === "lista" ? (
+              <Projetos
+                projects={projects}
+                conversations={conversations}
+                status={projectsStatus}
+                selectedId={selectedProjectId}
+                onOpen={openProject}
+                onCreate={() => goTo("/projetos/novo")}
+                onEdit={(id) => goTo(`/projetos/${id}/editar`)}
+                onDelete={removeProject}
+                onRetry={() => { setProjectsStatus("loading"); setProjectsReload(k => k + 1); }}
+              />
+            ) : (
+              <ProjetoForm
+                key={editMatch?.params.id || "novo"}
+                id={editMatch?.params.id}
+                onSaved={handleProjectSaved}
+                onCancel={() => goTo("/projetos")}
+                onNotFound={() => { setNotice("Projeto não encontrado."); goTo("/projetos"); }}
+                onSessionError={handleSessionError}
+              />
+            )}
+          </div>
+        )}
+        {/* A conversa fica montada (só escondida) para não perder o texto nem a rolagem */}
+        <div className="mk-chat-view" hidden={Boolean(projectsView)}>
         <div className="mk-chat-scroll">
           {showWelcome && (
             <ChatWelcome
@@ -1199,6 +1351,7 @@ export default function Chat() {
                 : "A Makiia pode cometer erros. Revise o conteúdo antes de publicar."}
             </p>
           </div>
+        </div>
         </div>
       </main>
       <BrandKit

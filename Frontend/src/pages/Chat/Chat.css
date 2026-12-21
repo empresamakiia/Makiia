@@ -603,14 +603,13 @@ button {
 }
 
 .mk-new-btn {
-  height: 47px;
+  height: 42px;
   border-radius: 12px;
 }
 
 .mk-new-btn:hover,
 .mk-gradient-button:hover {
-  filter: brightness(1.1);
-  transform: translateY(-1px);
+  transform: scale(1.02);
 }
 
 .mk-project.active {
@@ -1188,8 +1187,7 @@ button {
 }
 
 .mk-new-btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.08);
+  transform: scale(1.02);
 }
 
 .mk-search:focus-within {
@@ -1378,11 +1376,8 @@ button {
    Logo da MAKIIA na sidebar
    ===================================================================== */
 .mk-brand-logo.mk-brand-home {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 4px 6px 2px;
+  justify-content: center;
+  width: fit-content;
   color: #fff;
   text-decoration: none;
   border-radius: 12px;
@@ -1391,22 +1386,6 @@ button {
 
 .mk-brand-home:hover {
   opacity: 0.85;
-}
-
-.mk-brand-home .brand-logo {
-  gap: 11px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.38em;
-}
-
-.mk-brand-home small {
-  padding-left: 41px;
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: #8e84a0;
 }
 
 /* =====================================================================
@@ -1908,28 +1887,21 @@ button {
 }
 
 .mk-sidebar-top {
+  position: relative;
   flex: none;
 }
 
+/* só o ícone, centralizado; o botão de recolher fica no canto */
 .mk-brand-logo.mk-brand-home {
-  gap: 4px;
-  padding: 2px 6px 0;
-  margin-bottom: 18px;
+  margin: 0 auto 18px;
 }
 
-.mk-brand-home .brand-logo__image {
-  width: 26px !important;
-  height: 26px !important;
-}
-
-.mk-brand-home .brand-logo {
-  gap: 10px;
-  font-size: 14px;
-}
-
-.mk-brand-home small {
-  padding-left: 36px;
-  font-size: 8.5px;
+.mk-side-close.mk-icon-action {
+  position: absolute;
+  top: 3px;
+  right: 0;
+  width: 32px;
+  height: 32px;
 }
 
 .mk-side-scroll {
@@ -1986,10 +1958,6 @@ button {
     margin-bottom: 12px;
   }
 
-  .mk-brand-home small {
-    display: none;
-  }
-
   .mk-shell .mk-side-tools button {
     min-height: 38px;
   }
@@ -2001,16 +1969,4 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.mk-side-title a {
-  color: #8d7cff;
-  font-size: 11px;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.mk-side-title a:hover {
-  color: #b597ff;
-  text-decoration: underline;
 }
