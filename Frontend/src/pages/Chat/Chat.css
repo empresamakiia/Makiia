@@ -27,7 +27,9 @@ button {
 .mk-shell {
   --stroke: #292331;
   --muted: #96909e;
-  min-height: 100vh;
+  /* dvh = só a área visível. Com 100vh o campo de mensagem ficava atrás da barra do
+     navegador no celular (o 100vh fica para navegadores antigos). */
+  height: 100vh;
   height: 100dvh;
   background: #08060e;
   color: #f4f0fa;

@@ -373,6 +373,11 @@ export default function Chat() {
     const box = chatScroll.current;
     if (box && followReply.current) box.scrollTop = box.scrollHeight;
   }, []);
+  // Teclado do celular aberto ou tela girada: a última mensagem continua à vista.
+  useEffect(() => {
+    window.addEventListener("resize", keepReplyInView);
+    return () => window.removeEventListener("resize", keepReplyInView);
+  }, [keepReplyInView]);
   useEffect(() => {
     if (messages.length > messageCount.current)
       chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });

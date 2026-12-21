@@ -1003,8 +1003,38 @@
 
   /* 16px evita o zoom automático do iOS ao focar o campo */
   .mk-shell .mk-composer textarea,
-  .mk-shell .mk-search input {
+  .mk-shell .mk-search input,
+  .mk-shell .mk-main :is(input, select, textarea) {
     font-size: 16px;
+  }
+
+  /* Botões com tamanho confortável para o dedo */
+  .mk-quick-actions button,
+  .mk-pill {
+    height: 38px;
+  }
+
+  .mk-shell .mk-side-close.mk-icon-action,
+  .mk-shell .mk-side-title .mk-side-add,
+  .mk-shell .mk-recents .mk-conv-icon,
+  .mk-shell .pj-icon {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Teclado do celular aberto: sobra pouca altura, a prioridade é a conversa e o campo */
+@media (max-width: 820px) and (max-height: 480px) {
+  .mk-quick-actions {
+    display: none;
+  }
+
+  .mk-shell .mk-composer-wrap {
+    padding-block: 6px 8px;
+  }
+
+  .mk-shell .mk-composer {
+    padding: 10px 12px 8px;
   }
 }
 

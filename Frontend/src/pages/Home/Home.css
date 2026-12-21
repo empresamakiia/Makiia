@@ -164,21 +164,30 @@ section {
   opacity: 0.3;
 }
 
+/* Brilho que segue o mouse. A camada tem o tamanho da tela e corta a bola: solta, ela
+   passava da borda e alargava a página no celular (dava para arrastar para o lado). */
 #cursor {
   position: fixed;
-  left: 0;
-  top: 0;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+#cursor::before {
+  content: "";
+  position: absolute;
+  top: -260px;
+  left: -260px;
   width: 520px;
   height: 520px;
-  margin: -260px 0 0 -260px;
   border-radius: 50%;
-  pointer-events: none;
-  z-index: 0;
   background: radial-gradient(circle,
       rgba(123, 77, 255, 0.08),
       transparent 65%);
-  opacity: 0;
-  transition: opacity 0.4s;
+  transform: translate(var(--x, 50vw), var(--y, 50vh));
   will-change: transform;
 }
 
@@ -2981,6 +2990,12 @@ body,
 }
 
 body {
+  overflow-x: clip;
+}
+
+/* No celular o corte do body não basta: o que passa da borda ainda alarga a página.
+   Cortar no #root resolve sem atrapalhar os elementos sticky. */
+#root {
   overflow-x: clip;
 }
 
