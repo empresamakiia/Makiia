@@ -1,4 +1,6 @@
 import { useId } from "react";
+import brasaPosterBg from "../../assets/brasa-poster-bg.png";
+import { photo } from "./vitrine.js";
 
 /*
  * Artes da landing (Home).
@@ -315,63 +317,34 @@ export function StepPieces() {
 
 function PosterOriginal() {
     return (
-        <svg viewBox="0 0 160 200" aria-hidden="true">
-            <defs>
-                <radialGradient id="pa-o-glow" cx=".5" cy=".62" r=".55">
-                    <stop offset="0" stopColor="#7a4426" />
-                    <stop offset="1" stopColor="#1c0e07" />
-                </radialGradient>
-            </defs>
-            <rect width="160" height="200" fill="url(#pa-o-glow)" />
-            <g transform="translate(12 12) scale(.32)"><BeanPaths /></g>
-            <text x="30" y="22" fontFamily={SERIF} fontSize="11" fontWeight="600" fill={CREAM}>Grão &amp; Prosa</text>
-            <line x1="12" y1="30" x2="148" y2="30" stroke={CREAM} strokeOpacity=".3" />
-            <text x="14" y="56" fontFamily={SERIF} fontSize="22" fontWeight="600" fill={CREAM}>O tempo pede</text>
-            <text x="14" y="77" fontFamily={SERIF} fontSize="22" fontWeight="600" fill={CREAM}>um bom café.</text>
-            {/* xícara */}
-            <ellipse cx="80" cy="168" rx="46" ry="7" fill="#000" opacity=".35" />
-            <ellipse cx="80" cy="162" rx="44" ry="7" fill={CARAMEL} opacity=".55" />
-            <path d="M46 120 h68 v14 a26 26 0 0 1 -26 26 h-16 a26 26 0 0 1 -26 -26 Z" fill={CREAM} />
-            <ellipse cx="80" cy="120" rx="34" ry="6" fill="#3a1d0f" />
-            <path d="M114 126 h6 a10 10 0 0 1 0 20 h-8" fill="none" stroke={CREAM} strokeWidth="5" />
-            <path d="M70 110 c-5 -6 5 -9 0 -16 M84 110 c-5 -6 5 -9 0 -16" fill="none" stroke={CREAM} strokeOpacity=".6" strokeWidth="2" strokeLinecap="round" />
-            <text x="14" y="190" fontFamily={SANS} fontSize="5.5" letterSpacing="1.6" fill={CREAM} opacity=".8">ESPRESSO · COADOS · DOCES</text>
-        </svg>
+        <div className="pa-card pa-card-original">
+            <img src={brasaPosterBg} alt="" loading="lazy" decoding="async" />
+            <span className="pa-card-brand"><BeanMark size={14} /> Grão &amp; Prosa</span>
+            <strong>O tempo pede<br />um bom café.</strong>
+            <small>ESPRESSO · COADOS · DOCES</small>
+        </div>
     );
 }
 
 function PosterMinimal() {
     return (
-        <svg viewBox="0 0 160 200" aria-hidden="true">
-            <rect width="160" height="200" fill="#f6eddd" />
-            <g transform="translate(62 66) scale(.75)"><BeanPaths /></g>
-            <text x="80" y="128" textAnchor="middle" fontFamily={SERIF} fontSize="15" fontWeight="600" fill={ESP}>Grão &amp; Prosa</text>
-            <text x="80" y="141" textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontSize="10" fill={ESP} opacity=".7">café, com calma.</text>
-            <line x1="68" y1="176" x2="92" y2="176" stroke={ESP} strokeOpacity=".4" />
-            <text x="80" y="188" textAnchor="middle" fontFamily={SANS} fontSize="5" letterSpacing="1.6" fill={ESP} opacity=".6">7H — 19H</text>
-        </svg>
+        <div className="pa-card pa-card-minimal">
+            <img src={photo("cafe-minimalista")} alt="" loading="lazy" decoding="async" />
+            <span className="pa-card-brand"><BeanMark size={14} /> Grão &amp; Prosa</span>
+            <strong>café, com calma.</strong>
+            <small>7H — 19H</small>
+        </div>
     );
 }
 
 function PosterBold() {
     return (
-        <svg viewBox="0 0 160 200" aria-hidden="true">
-            <defs>
-                <linearGradient id="pa-b-bg" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#ef7a45" />
-                    <stop offset="1" stopColor="#c9461f" />
-                </linearGradient>
-            </defs>
-            <rect width="160" height="200" fill="url(#pa-b-bg)" />
-            <text x="10" y="74" fontFamily={SANS} fontSize="40" fontWeight="600" letterSpacing="-2" fill={ESP}>CAFÉ</text>
-            <text x="10" y="112" fontFamily={SANS} fontSize="40" fontWeight="600" letterSpacing="-2" fill={CREAM}>FORTE.</text>
-            <text x="10" y="134" fontFamily={SANS} fontSize="7" letterSpacing="1.4" fill={ESP}>TORRA ESCURA · SÓ ESTA SEMANA</text>
-            <circle cx="124" cy="166" r="22" fill={ESP} />
-            <text x="124" y="164" textAnchor="middle" fontFamily={SANS} fontSize="8" fontWeight="600" fill={CREAM}>NOVO</text>
-            <text x="124" y="174" textAnchor="middle" fontFamily={SANS} fontSize="5" letterSpacing="1" fill={CARAMEL}>BLEND</text>
-            <g transform="translate(12 160) scale(.42)"><BeanPaths /></g>
-            <text x="34" y="176" fontFamily={SERIF} fontSize="10" fontWeight="600" fill={ESP}>Grão &amp; Prosa</text>
-        </svg>
+        <div className="pa-card pa-card-bold">
+            <img src={photo("cafe-forte")} alt="" loading="lazy" decoding="async" />
+            <span className="pa-card-brand"><BeanMark size={14} /> Grão &amp; Prosa</span>
+            <strong>CAFÉ<br />FORTE.</strong>
+            <small>TORRA ESCURA · SÓ ESTA SEMANA</small>
+        </div>
     );
 }
 

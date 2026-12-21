@@ -39,7 +39,7 @@ export default function SiteNav({ active = "/", links = SITE_LINKS }) {
                     </div>
                     <div className="ac">
                         <a className="btn sm" href="/login">Entrar</a>
-                        <a className="btn sm pri mag" href="/login#cadastro">Começar grátis</a>
+                        <a className="btn sm pri" href="/login#cadastro">Começar grátis</a>
                         <button className="burger" id="burger" type="button" aria-label="Abrir menu" aria-expanded="false">
                             <span></span>
                             <span></span>

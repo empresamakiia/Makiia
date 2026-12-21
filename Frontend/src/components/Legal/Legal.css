@@ -133,7 +133,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 2.75rem;
+  min-height: 2.6rem;
   padding: 0 1.25rem;
   border: 1px solid var(--line-2);
   border-radius: 0.8rem;
@@ -155,7 +155,7 @@
 .lg-btn:hover {
   border-color: rgb(255 255 255 / 22%);
   background: #1e1929;
-  transform: translateY(-2px);
+  transform: scale(1.03);
 }
 
 .lg-btn:active {
@@ -170,13 +170,6 @@
   background-size: 150% 100%;
   box-shadow:
     0 0.6rem 1.6rem rgb(224 71 143 / 30%),
-    inset 0 1px 0 rgb(255 255 255 / 22%);
-}
-
-.lg-btn--primary:hover {
-  background-position: 100% 0;
-  box-shadow:
-    0 0.8rem 2rem rgb(224 71 143 / 45%),
     inset 0 1px 0 rgb(255 255 255 / 22%);
 }
 

@@ -39,6 +39,21 @@
   transition: transform 0.95s var(--ease-swap);
 }
 
+/* mesma grade de fundo do site */
+.login-section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 45% 40%, #000 20%, transparent 85%);
+  mask-image: radial-gradient(ellipse 80% 80% at 45% 40%, #000 20%, transparent 85%);
+}
+
 /* ---------- Troca de lados ---------- */
 .is-register .login-section {
   transform: translateX(calc(100vw - var(--section-w)));
@@ -255,7 +270,7 @@
 .social-button:hover {
   border-color: #7950c7;
   background: #1b1525;
-  transform: translateY(-2px);
+  transform: scale(1.02);
 }
 
 .social-icon {
@@ -419,7 +434,7 @@
   position: relative;
   overflow: hidden;
   width: 100%;
-  min-height: 2.9rem;
+  min-height: 2.7rem;
   margin-top: 0.1rem;
   border: 0;
   border-radius: 2rem;
@@ -436,28 +451,8 @@
     background-position 0.5s ease;
 }
 
-.submit-button::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    110deg,
-    transparent 30%,
-    rgb(255 255 255 / 30%) 50%,
-    transparent 70%
-  );
-  transform: translateX(-120%);
-}
-
 .submit-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0.7rem 2rem rgb(220 69 143 / 38%);
-  background-position: 100% 0;
-}
-
-.submit-button:hover::after {
-  transform: translateX(120%);
-  transition: transform 0.8s ease;
+  transform: scale(1.02);
 }
 
 .switch-mode {
@@ -835,33 +830,19 @@
   }
 }
 
-.poster-shape {
+.poster-photo {
   position: absolute;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 18%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.poster-shape-a {
-  top: -1.5rem;
-  right: -1.2rem;
-  width: 5rem;
-  height: 5rem;
-  animation: shape-float 4s ease-in-out infinite alternate;
-}
-
-.poster-shape-b {
-  top: 2.6rem;
-  left: -1rem;
-  width: 2.4rem;
-  height: 2.4rem;
-  background: rgb(8 6 15 / 25%);
-  animation: shape-float 3.2s ease-in-out infinite alternate-reverse;
-}
-
-@keyframes shape-float {
-  to {
-    transform: translate(0.5rem, 0.7rem) scale(1.12);
-  }
+/* escurece a base da foto para o texto ficar legível */
+.poster-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 35%, rgb(8 6 15 / 82%));
 }
 
 .poster-shine {
@@ -1180,10 +1161,6 @@
   opacity: 0.65;
   transform: none;
   box-shadow: none;
-}
-
-.submit-button:disabled::after {
-  display: none;
 }
 
 .reset-panel {

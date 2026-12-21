@@ -1,0 +1,57 @@
+/* ---------- Surgir com o scroll (Reveal.jsx) ---------- */
+.reveal {
+    opacity: 0;
+    transition:
+        opacity 0.8s var(--ease) var(--delay, 0ms),
+        transform 0.9s var(--ease) var(--delay, 0ms);
+}
+
+.reveal.is-up {
+    transform: translateY(44px);
+}
+
+.reveal.is-left {
+    transform: translateX(-48px);
+}
+
+.reveal.is-right {
+    transform: translateX(48px);
+}
+
+.reveal.is-in {
+    opacity: 1;
+    transform: none;
+}
+
+/* a foto se abre de baixo para cima enquanto a imagem recua */
+.reveal.is-photo .reveal-photo {
+    clip-path: inset(38% 7% 0 7% round 28px);
+    transition: clip-path 1.2s var(--ease) var(--delay, 0ms);
+}
+
+.reveal.is-photo.is-in .reveal-photo {
+    clip-path: inset(0 0 0 0 round var(--radius, 24px));
+}
+
+.reveal.is-photo .reveal-photo img {
+    scale: 1.18;
+    transition: scale 1.5s var(--ease) var(--delay, 0ms);
+}
+
+.reveal.is-photo.is-in .reveal-photo img {
+    scale: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reveal,
+    .reveal * {
+        clip-path: none !important;
+        opacity: 1;
+        scale: none !important;
+        transition: none !important;
+    }
+
+    .reveal {
+        transform: none !important;
+    }
+}
