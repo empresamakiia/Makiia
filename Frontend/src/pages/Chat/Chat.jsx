@@ -13,6 +13,7 @@ import "./ChatProjects.css";
 import Projetos from "../Projetos/Projetos";
 import ProjetoForm from "../Projetos/ProjetoForm";
 import { generateReply, isAiMock } from "../../services/aiChat";
+import { DEMO_MODELS, listAiModels, loadSavedModel, pickModel, saveModel } from "../../services/aiModels";
 import Logo from "../../components/Logo/Logo.jsx";
 import { getToken } from "../../services/auth";
 import { listConversations, getConversation, createConversation, updateConversation, deleteConversation, addMessage } from "../../services/conversations";
@@ -275,7 +276,11 @@ export default function Chat() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [dialog, setDialog] = useState(null);
-  const [selectedModel, setSelectedModel] = useState("gemini");
+  // IA escolhida no seletor: fica salva no navegador e é conferida com GET /ia/modelos.
+  const [selectedModel, setSelectedModel] = useState(() => loadSavedModel() || "gemini");
+  const [aiModels, setAiModels] = useState([]);
+  const [aiModelsStatus, setAiModelsStatus] = useState("loading"); // loading | ready | error
+  const [aiModelsReload, setAiModelsReload] = useState(0);
   const [session, setSession] = useState(readSession);
   const loggedIn = Boolean(session?.token);
   // Projeto que filtra "Recentes" e recebe as conversas novas. Se a lista já carregou
@@ -412,6 +417,23 @@ export default function Chat() {
   useEffect(() => {
     if (projectsView && !loggedIn) navigate("/login", { replace: true });
   }, [projectsView, loggedIn, navigate]);
+  // Lista de IAs do seletor (GET /ia/modelos).
+  useEffect(() => {
+    if (!session?.token) return;
+    const controller = new AbortController();
+    listAiModels(session.token, { signal: controller.signal })
+      .then(items => {
+        setAiModels(items);
+        setAiModelsStatus("ready");
+        // Se a IA salva não existe mais ou está inativa, troca por uma disponível.
+        setSelectedModel(current => pickModel(items, current) ?? current);
+      })
+      .catch(error => {
+        if (controller.signal.aborted || handleSessionError(error)) return;
+        setAiModelsStatus("error");
+      });
+    return () => controller.abort();
+  }, [session?.token, aiModelsReload]);
   useEffect(() => {
     if (!session?.token) return;
     let cancelled = false;
@@ -788,7 +810,7 @@ export default function Chat() {
   const currentBrandKit = brandKits.find(k => k.id_brand_kit === currentBrandKitId) || null;
   const headerSubtitle = loggedIn
     ? (currentProjectName ? `Projeto: ${currentProjectName}` : "Sem projeto")
-      + (currentBrandKit ? ` · Marca: ${currentBrandKit.nome}` : "")
+    + (currentBrandKit ? ` · Marca: ${currentBrandKit.nome}` : "")
     : "Cafeteria · logo, paleta e peças";
   const openingConversation = historyLoading && messages.length === 0 && Boolean(searchParams.get("c"));
   const showWelcome = messages.length === 0 && !activeConversationId && !loading && !openingConversation;
@@ -1023,9 +1045,18 @@ export default function Chat() {
               selectedId={selectedModel}
               open={modelOpen}
               onOpenChange={handleModelOpen}
+              models={loggedIn ? aiModels : DEMO_MODELS}
+              status={loggedIn ? aiModelsStatus : "ready"}
+              demo={!loggedIn}
+              onRetry={() => { setAiModelsStatus("loading"); setAiModelsReload(n => n + 1); }}
               onSelect={(model) => {
+                if (!loggedIn) {
+                  setNotice("Entre na sua conta para escolher a IA que responde no chat.");
+                  return;
+                }
                 setSelectedModel(model.id);
-                setNotice(`${model.name} selecionada para visualização. Integração prevista para a próxima sprint.`);
+                saveModel(model.id);
+                setNotice(`${model.name} vai responder às próximas mensagens.`);
               }}
             />
             {/* Celular: compartilhar e exportar ficam neste menu */}
@@ -1083,275 +1114,275 @@ export default function Chat() {
         )}
         {/* A conversa fica montada (só escondida) para não perder o texto nem a rolagem */}
         <div className="mk-chat-view" hidden={Boolean(projectsView)}>
-        <div className="mk-chat-scroll">
-          {showWelcome && (
-            <ChatWelcome
-              firstName={session?.usuario?.nome?.trim().split(/\s+/)[0]}
-              projectName={currentProjectName}
-              onPick={pickStarter}
-            />
-          )}
-          <div className="mk-chat-content" hidden={showWelcome}>
-            {openingConversation && (
-              <div className="mk-typing" role="status">
-                <span className="mk-typing-dots"><span /><span /><span /></span>
-                Abrindo conversa...
-              </div>
+          <div className="mk-chat-scroll">
+            {showWelcome && (
+              <ChatWelcome
+                firstName={session?.usuario?.nome?.trim().split(/\s+/)[0]}
+                projectName={currentProjectName}
+                onPick={pickStarter}
+              />
             )}
-            {messages.map((msg, index) => (
-              <div key={index} className={`mk-message mk-message-${msg.role}`}>
-                {msg.role === "user" ? (
-                  <div className="mk-user-bubble">{msg.text}</div>
-                ) : msg.role === "error" ? (
-                  <div className="mk-ai-error" role="alert">
-                    <span><strong>Não foi possível responder.</strong> {msg.text}</span>
-                    {msg.retryable && (
-                      <button type="button" disabled={loading} onClick={() => retryReply(msg)}>
-                        Tentar novamente
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="mk-assistant-block">
-                    {msg.type && (
-                      <div className="mk-thought">
-                        <span className="mk-orange-dot" /> Esculpiu por{" "}
-                        {msg.type === "logos" ? 9 : 14} segundos <span>⌄</span>
-                      </div>
-                    )}
-                    <p className="mk-answer mk-answer-text">
-                      {msg.text}
-                      {msg.mock && <span className="mk-mock-tag">simulada</span>}
-                    </p>
-                    {msg.type === "logos" && (
-                      <>
-                        <div className="mk-logo-grid">
-                          {logos.map((logo, i) => (
-                            <button
-                              key={logo.name}
-                              className={`mk-logo-card ${selectedLogo === i ? "selected" : ""}`}
-                              onClick={() => setSelectedLogo(i)}
-                            >
-                              <div className="mk-logo-canvas">
-                                <LogoMark type={logo.icon} />
-                              </div>
-                              <div className="mk-logo-footer">
-                                <strong>{logo.name}</strong>
-                                <small>
-                                  {selectedLogo === i ? "Escolhido" : logo.sub}
-                                </small>
-                              </div>
-                            </button>
-                          ))}
+            <div className="mk-chat-content" hidden={showWelcome}>
+              {openingConversation && (
+                <div className="mk-typing" role="status">
+                  <span className="mk-typing-dots"><span /><span /><span /></span>
+                  Abrindo conversa...
+                </div>
+              )}
+              {messages.map((msg, index) => (
+                <div key={index} className={`mk-message mk-message-${msg.role}`}>
+                  {msg.role === "user" ? (
+                    <div className="mk-user-bubble">{msg.text}</div>
+                  ) : msg.role === "error" ? (
+                    <div className="mk-ai-error" role="alert">
+                      <span><strong>Não foi possível responder.</strong> {msg.text}</span>
+                      {msg.retryable && (
+                        <button type="button" disabled={loading} onClick={() => retryReply(msg)}>
+                          Tentar novamente
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mk-assistant-block">
+                      {msg.type && (
+                        <div className="mk-thought">
+                          <span className="mk-orange-dot" /> Esculpiu por{" "}
+                          {msg.type === "logos" ? 9 : 14} segundos <span>⌄</span>
                         </div>
-                        <div className="mk-palette-inline">
-                          {colors
-                            .slice(0, 5)
-                            .filter((c) => c.name !== "Violeta")
-                            .map((c) => (
-                              <span
-                                key={c.name}
-                                title={c.name}
-                                style={{ background: c.hex }}
-                              />
-                            ))}
-                          <small>Paleta Braza</small>
-                        </div>
-                        <div className="mk-actions">
-                          <button
-                            className="mk-gradient-button"
-                            onClick={() => {
-                              setNotice(
-                                `${logos[selectedLogo].name} aplicado.`,
-                              );
-                            }}
-                          >
-                            Aplicar em cartaz
-                          </button>
-                          <button
-                            onClick={() => setSelectedLogo((i) => (i + 1) % 3)}
-                          >
-                            <AppIcon name="refresh" size={14} /> Gerar variações
-                          </button>
-                          <button onClick={exportSVG}>Exportar SVG</button>
-                        </div>
-                      </>
-                    )}
-                    {msg.type === "poster" && (
-                      <div className="mk-output-card">
-                        <PosterArt
-                          selectedLogo={selectedLogo}
-                          format={format}
-                          subtitle={subtitle}
-                          compact
-                        />
-                        <div className="mk-output-data">
-                          <strong>
-                            Cartaz · {posterSizes[format].join(" × ")}
-                          </strong>
-                          <p>
-                            Formato de {format.toLowerCase()}. Texto legível,
-                            logo com respiro e 100% da paleta.
-                          </p>
-                          <div className="mk-format-options">
-                            {Object.keys(posterSizes).map((name) => (
+                      )}
+                      <p className="mk-answer mk-answer-text">
+                        {msg.text}
+                        {msg.mock && <span className="mk-mock-tag">simulada</span>}
+                      </p>
+                      {msg.type === "logos" && (
+                        <>
+                          <div className="mk-logo-grid">
+                            {logos.map((logo, i) => (
                               <button
-                                key={name}
-                                className={format === name ? "active" : ""}
-                                onClick={() => setFormat(name)}
+                                key={logo.name}
+                                className={`mk-logo-card ${selectedLogo === i ? "selected" : ""}`}
+                                onClick={() => setSelectedLogo(i)}
                               >
-                                {name}
+                                <div className="mk-logo-canvas">
+                                  <LogoMark type={logo.icon} />
+                                </div>
+                                <div className="mk-logo-footer">
+                                  <strong>{logo.name}</strong>
+                                  <small>
+                                    {selectedLogo === i ? "Escolhido" : logo.sub}
+                                  </small>
+                                </div>
                               </button>
                             ))}
                           </div>
+                          <div className="mk-palette-inline">
+                            {colors
+                              .slice(0, 5)
+                              .filter((c) => c.name !== "Violeta")
+                              .map((c) => (
+                                <span
+                                  key={c.name}
+                                  title={c.name}
+                                  style={{ background: c.hex }}
+                                />
+                              ))}
+                            <small>Paleta Braza</small>
+                          </div>
                           <div className="mk-actions">
-                            <button onClick={changeText}>Trocar texto</button>
-                            <button onClick={() => window.print()}>
-                              Exportar PDF
+                            <button
+                              className="mk-gradient-button"
+                              onClick={() => {
+                                setNotice(
+                                  `${logos[selectedLogo].name} aplicado.`,
+                                );
+                              }}
+                            >
+                              Aplicar em cartaz
                             </button>
-                            <button onClick={exportPNG}>Exportar PNG</button>
+                            <button
+                              onClick={() => setSelectedLogo((i) => (i + 1) % 3)}
+                            >
+                              <AppIcon name="refresh" size={14} /> Gerar variações
+                            </button>
+                            <button onClick={exportSVG}>Exportar SVG</button>
+                          </div>
+                        </>
+                      )}
+                      {msg.type === "poster" && (
+                        <div className="mk-output-card">
+                          <PosterArt
+                            selectedLogo={selectedLogo}
+                            format={format}
+                            subtitle={subtitle}
+                            compact
+                          />
+                          <div className="mk-output-data">
+                            <strong>
+                              Cartaz · {posterSizes[format].join(" × ")}
+                            </strong>
+                            <p>
+                              Formato de {format.toLowerCase()}. Texto legível,
+                              logo com respiro e 100% da paleta.
+                            </p>
+                            <div className="mk-format-options">
+                              {Object.keys(posterSizes).map((name) => (
+                                <button
+                                  key={name}
+                                  className={format === name ? "active" : ""}
+                                  onClick={() => setFormat(name)}
+                                >
+                                  {name}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="mk-actions">
+                              <button onClick={changeText}>Trocar texto</button>
+                              <button onClick={() => window.print()}>
+                                Exportar PDF
+                              </button>
+                              <button onClick={exportPNG}>Exportar PNG</button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-            {loading && (
-              <div className="mk-message mk-message-assistant">
-                <div className="mk-typing" role="status" aria-live="polite">
-                  <span className="mk-typing-dots"><span /><span /><span /></span>
-                  Makiia está pensando...
-                </div>
-              </div>
-            )}
-            <div ref={chatEnd} />
-          </div>
-        </div>
-        <div className="mk-composer-wrap">
-          <div className="mk-composer-inner">
-            {messages.length > 0 && (
-              <div className="mk-quick-actions">
-                {quickActions.map((action) => (
-                  <button type="button" key={action} onClick={() => sendMessage(action)}>
-                    {action}
-                  </button>
-                ))}
-              </div>
-            )}
-            <form
-              className="mk-composer"
-              onSubmit={(e) => {
-                e.preventDefault();
-                sendMessage();
-              }}
-            >
-              <textarea
-                ref={composerInput}
-                rows="1"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage();
-                  }
-                }}
-                placeholder={modePlaceholders[demoMode]}
-                aria-label="Sua mensagem"
-              />
-              <div className="mk-compose-bottom">
-                <div className="mk-tools-anchor">
-                  <button
-                    type="button"
-                    className="mk-icon-action"
-                    onClick={() => {
-                      setToolsOpen((o) => !o);
-                      setModelOpen(false);
-                    }}
-                    aria-label="Abrir ferramentas e anexos"
-                    aria-expanded={toolsOpen}
-                  >
-                    <AppIcon name="plus" size={19} />
-                  </button>
-                  {toolsOpen && (
-                    <div className="mk-tools-menu">
-                      <div className="mk-popover-heading">
-                        CRIAR E ADICIONAR
-                      </div>
-                      {toolOptions.map((option) => (
-                        <button
-                          type="button"
-                          key={option.id}
-                          className="mk-tool-option"
-                          onClick={() => openDemo(option.id)}
-                        >
-                          <span className="mk-tool-icon">
-                            <AppIcon name={option.icon} size={18} />
-                          </span>
-                          <span>
-                            <strong>{option.name}</strong>
-                            <small>{option.sub}</small>
-                          </span>
-                          <span className="mk-demo-tag">Demo</span>
-                        </button>
-                      ))}
+                      )}
                     </div>
                   )}
                 </div>
-                <span className="mk-compose-separator" />
-                <div className="mk-compose-pills">
-                  <button
-                    className="mk-pill mk-plugin-shortcut"
-                    type="button"
-                    onClick={() => openDemo("plugins")}
-                  >
-                    <AppIcon name="plug" size={14} /> Plugins
-                    {selectedPlugins.length > 0
-                      ? ` · ${selectedPlugins.length}`
-                      : ""}
-                  </button>
-                  {["Logo", "Cartaz", "Post", "Identidade"].map((item) => (
-                    <button
-                      className={`mk-pill ${demoMode === item ? "active" : ""}`}
-                      type="button"
-                      aria-pressed={demoMode === item}
-                      key={item}
-                      onClick={() => setDemoMode(item)}
-                    >
-                      {item}
+              ))}
+              {loading && (
+                <div className="mk-message mk-message-assistant">
+                  <div className="mk-typing" role="status" aria-live="polite">
+                    <span className="mk-typing-dots"><span /><span /><span /></span>
+                    Makiia está pensando...
+                  </div>
+                </div>
+              )}
+              <div ref={chatEnd} />
+            </div>
+          </div>
+          <div className="mk-composer-wrap">
+            <div className="mk-composer-inner">
+              {messages.length > 0 && (
+                <div className="mk-quick-actions">
+                  {quickActions.map((action) => (
+                    <button type="button" key={action} onClick={() => sendMessage(action)}>
+                      {action}
                     </button>
                   ))}
                 </div>
-                <div className="mk-composer-right">
-                  <button
-                    className="mk-icon-action"
-                    type="button"
-                    onClick={() => openDemo("audio")}
-                    aria-label="Abrir opções de áudio"
-                    title="Áudio"
-                  >
-                    <AppIcon name="mic" size={19} />
-                  </button>
-                  <button
-                    type="submit"
-                    className="mk-send"
-                    disabled={!draft.trim() || loading || historyLoading}
-                    aria-label="Enviar mensagem"
-                  >
-                    <AppIcon name="send" size={20} />
-                  </button>
+              )}
+              <form
+                className="mk-composer"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendMessage();
+                }}
+              >
+                <textarea
+                  ref={composerInput}
+                  rows="1"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      sendMessage();
+                    }
+                  }}
+                  placeholder={modePlaceholders[demoMode]}
+                  aria-label="Sua mensagem"
+                />
+                <div className="mk-compose-bottom">
+                  <div className="mk-tools-anchor">
+                    <button
+                      type="button"
+                      className="mk-icon-action"
+                      onClick={() => {
+                        setToolsOpen((o) => !o);
+                        setModelOpen(false);
+                      }}
+                      aria-label="Abrir ferramentas e anexos"
+                      aria-expanded={toolsOpen}
+                    >
+                      <AppIcon name="plus" size={19} />
+                    </button>
+                    {toolsOpen && (
+                      <div className="mk-tools-menu">
+                        <div className="mk-popover-heading">
+                          CRIAR E ADICIONAR
+                        </div>
+                        {toolOptions.map((option) => (
+                          <button
+                            type="button"
+                            key={option.id}
+                            className="mk-tool-option"
+                            onClick={() => openDemo(option.id)}
+                          >
+                            <span className="mk-tool-icon">
+                              <AppIcon name={option.icon} size={18} />
+                            </span>
+                            <span>
+                              <strong>{option.name}</strong>
+                              <small>{option.sub}</small>
+                            </span>
+                            <span className="mk-demo-tag">Demo</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <span className="mk-compose-separator" />
+                  <div className="mk-compose-pills">
+                    <button
+                      className="mk-pill mk-plugin-shortcut"
+                      type="button"
+                      onClick={() => openDemo("plugins")}
+                    >
+                      <AppIcon name="plug" size={14} /> Plugins
+                      {selectedPlugins.length > 0
+                        ? ` · ${selectedPlugins.length}`
+                        : ""}
+                    </button>
+                    {["Logo", "Cartaz", "Post", "Identidade"].map((item) => (
+                      <button
+                        className={`mk-pill ${demoMode === item ? "active" : ""}`}
+                        type="button"
+                        aria-pressed={demoMode === item}
+                        key={item}
+                        onClick={() => setDemoMode(item)}
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mk-composer-right">
+                    <button
+                      className="mk-icon-action"
+                      type="button"
+                      onClick={() => openDemo("audio")}
+                      aria-label="Abrir opções de áudio"
+                      title="Áudio"
+                    >
+                      <AppIcon name="mic" size={19} />
+                    </button>
+                    <button
+                      type="submit"
+                      className="mk-send"
+                      disabled={!draft.trim() || loading || historyLoading}
+                      aria-label="Enviar mensagem"
+                    >
+                      <AppIcon name="send" size={20} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </form>
-            <p className="mk-disclaimer">
-              {isAiMock
-                ? "Modo de teste: as respostas são simuladas até a IA ser conectada."
-                : "A Makiia pode cometer erros. Revise o conteúdo antes de publicar."}
-            </p>
+              </form>
+              <p className="mk-disclaimer">
+                {isAiMock
+                  ? "Modo de teste: as respostas são simuladas até a IA ser conectada."
+                  : "A Makiia pode cometer erros. Revise o conteúdo antes de publicar."}
+              </p>
+            </div>
           </div>
-        </div>
         </div>
       </main>
       <BrandKit

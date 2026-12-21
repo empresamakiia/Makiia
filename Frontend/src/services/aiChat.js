@@ -1,25 +1,22 @@
 /*
- * Geração de respostas da IA no chat.
+ * Geração de respostas da IA no chat: POST /conversas/{id}/gerar (contrato do back-end).
  *
- * Enquanto a rota do back-end não existe, funciona em MODO SIMULADO:
- * responde com um texto de exemplo depois de um pequeno atraso.
- * Para testar o estado de erro no modo simulado, inclua "#erro" na mensagem.
+ * Fluxo: o front salva a mensagem do usuário em POST /conversas/{id}/mensagens e depois
+ * chama a geração com { conteudo, modelo }. O back-end grava a resposta do assistente
+ * e devolve { mensagem: MensagemRead }.
  *
- * Para ligar na API real, defina no Frontend/.env:
- *   VITE_AI_SEND_PATH=/conversas/{id}/gerar
- * ({id} é trocado pelo id da conversa). Ajuste o caminho e os campos do corpo
- * (montarCorpo) conforme o contrato publicado pelo João no /docs.
- *
- * Premissa: o front salva a mensagem do usuário (POST /conversas/{id}/mensagens)
- * e a rota de geração grava a resposta do assistente na conversa e a devolve.
+ * Variáveis do Frontend/.env (opcionais):
+ *   VITE_AI_MODE=mock          respostas simuladas, sem chamar a API (para testar a tela).
+ *                              No modo simulado, uma mensagem com "#erro" simula uma falha.
+ *   VITE_AI_SEND_PATH=...      outro caminho para a geração; {id} vira o id da conversa.
  */
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
-const SEND_PATH = (import.meta.env.VITE_AI_SEND_PATH || "").trim();
+const SEND_PATH = (import.meta.env.VITE_AI_SEND_PATH || "/conversas/{id}/gerar").trim();
 const TIMEOUT_MS = 90_000;
 
-/** true enquanto a rota real não estiver configurada. */
-export const isAiMock = !SEND_PATH;
+/** true quando VITE_AI_MODE=mock: as respostas são simuladas no navegador. */
+export const isAiMock = (import.meta.env.VITE_AI_MODE || "").trim().toLowerCase() === "mock";
 
 /** Erro com mensagem pronta para a tela e indicação se vale tentar de novo. */
 export class AiError extends Error {
@@ -43,7 +40,7 @@ function errorForStatus(status, detail) {
 }
 
 function montarCorpo({ text, modelId }) {
-    // CONTRATO PROVÁVEL — confirmar com o João.
+    // Contrato de GeracaoRequest: conteudo obrigatório; modelo é o id de GET /ia/modelos.
     return { conteudo: text, modelo: modelId || undefined };
 }
 
@@ -112,7 +109,7 @@ async function generateMock({ text, signal }) {
         id: null,
         text:
             `Resposta simulada para: "${text.slice(0, 120)}"\n\n` +
-            "Quando a rota de geração estiver pronta no back-end, esta resposta virá da IA escolhida no seletor.",
+            "Modo simulado (VITE_AI_MODE=mock): esta resposta não veio da IA.",
     };
 }
 

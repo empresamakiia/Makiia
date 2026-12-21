@@ -1,12 +1,14 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from sqlalchemy import func
+from app.config import settings
 from app.database.session import SessionLocal
 from app.dependencias import get_usuario_logado
-from app.erros import nao_encontrado
+from app.erros import dados_invalidos, ia_modelo_sem_texto, nao_encontrado
+from app.models.brand_kits import BrandKit
 from app.models.conversas import Conversa
 from app.models.ferramentas_ia import FerramentaIA
 from app.models.mensagens import Mensagem
@@ -22,8 +24,14 @@ from app.schemas.conversas import (
     MensagemRead,
 )
 from app.schemas.ia import GeracaoRequest, GeracaoResposta
+from app.services.ia_provider import gerar_texto
+from app.services.prompt_ia import montar_prompt_sistema
 
 router = APIRouter(prefix="/conversas", tags=["Conversas"])
+
+# Quantas mensagens anteriores vão junto no prompt. Sem esse corte, uma conversa
+# longa estoura o contexto do modelo e o custo por chamada sobe sem ganho.
+LIMITE_HISTORICO = 20
 
 
 def get_db():
@@ -36,6 +44,7 @@ def get_db():
 
 def _obter_conversa_do_dono(db: Session, id_conversa: int, usuario: Usuario) -> Conversa:
     """Devolve a conversa só se ela existir E pertencer ao usuário logado.
+
     Conversa de outro usuário responde 404, igual a inexistente.
     """
     conversa = (
@@ -77,12 +86,83 @@ def _obter_modelo_ativo(db: Session, identificador: str) -> FerramentaIA:
         )
         .first()
     )
-    if not ferramenta:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="A IA selecionada não está disponível.",
+    # Ferramenta sem identificador_externo aparece no seletor com o id numérico
+    # (GET /ia/modelos usa `identificador_externo or str(id_ferramenta)`).
+    if not ferramenta and identificador.isdigit():
+        ferramenta = (
+            db.query(FerramentaIA)
+            .filter(
+                FerramentaIA.id_ferramenta == int(identificador),
+                FerramentaIA.ativa.is_(True),
+            )
+            .first()
         )
+    if not ferramenta:
+        raise dados_invalidos("A IA selecionada não está disponível.")
     return ferramenta
+
+
+def _contexto_de_marca(
+    db: Session, conversa: Conversa, usuario: Usuario
+) -> tuple[BrandKit | None, Projeto | None]:
+    """Brand Kit e projeto da conversa, tolerando ausência.
+
+    Diferente de `buscar_brand_kit_do_dono`, aqui ausência não é erro: a geração
+    não deve falhar porque o kit ou o projeto foram apagados depois. Por isso a
+    consulta é própria, e não o helper estrito de `brand_kits`.
+    """
+    brand_kit = None
+    if conversa.id_brand_kit is not None:
+        brand_kit = (
+            db.query(BrandKit)
+            .filter(
+                BrandKit.id_brand_kit == conversa.id_brand_kit,
+                BrandKit.id_usuario == usuario.id_usuario,
+            )
+            .first()
+        )
+
+    projeto = None
+    if conversa.id_projeto is not None:
+        projeto = (
+            db.query(Projeto)
+            .filter(
+                Projeto.id_projeto == conversa.id_projeto,
+                Projeto.id_usuario == usuario.id_usuario,
+            )
+            .first()
+        )
+
+    return brand_kit, projeto
+
+
+def _historico_para_prompt(
+    db: Session, conversa: Conversa, conteudo_atual: str
+) -> list[dict]:
+    """Últimas mensagens da conversa, em ordem cronológica.
+
+    O front já gravou a mensagem atual do usuário em POST /mensagens. Se ela for
+    a última do histórico, não é duplicada; se não for, entra no fim.
+    """
+    ultimas = (
+        db.query(Mensagem)
+        .filter(Mensagem.id_conversa == conversa.id_conversa)
+        .order_by(Mensagem.id_mensagem.desc())
+        .limit(LIMITE_HISTORICO)
+        .all()
+    )
+    ultimas.reverse()
+
+    historico = [{"papel": m.papel, "conteudo": m.conteudo} for m in ultimas]
+
+    ja_gravada = bool(historico) and (
+        historico[-1]["papel"] == "usuario"
+        and historico[-1]["conteudo"].strip() == conteudo_atual.strip()
+    )
+    if not ja_gravada:
+        historico.append({"papel": "usuario", "conteudo": conteudo_atual})
+
+    return historico[-LIMITE_HISTORICO:]
 
 
 @router.post(
@@ -191,20 +271,16 @@ def atualizar_conversa(
     usuario: Usuario = Depends(get_usuario_logado),
 ):
     conversa = _obter_conversa_do_dono(db, id_conversa, usuario)
-
     if dados.titulo is not None:
         conversa.titulo = dados.titulo
-
     if dados.id_projeto is not None:
         _confere_projeto_do_dono(db, dados.id_projeto, usuario)
         conversa.id_projeto = dados.id_projeto
-
     # Aqui null tem significado: tira a marca da conversa
     if "id_brand_kit" in dados.model_fields_set:
         if dados.id_brand_kit is not None:
             buscar_brand_kit_do_dono(db, dados.id_brand_kit, usuario)
         conversa.id_brand_kit = dados.id_brand_kit
-
     db.commit()
     db.refresh(conversa)
     return conversa
@@ -268,17 +344,23 @@ def adicionar_mensagem(
     response_model=GeracaoResposta,
     summary="Gera a resposta da IA para a conversa",
     description=(
-        "Grava a resposta do assistente na conversa e a devolve.\n\n"
+        "Chama o provedor de IA com o contexto da conversa, grava a resposta do "
+        "assistente e a devolve.\n\n"
         "**Premissa:** o front já salvou a mensagem do usuário em "
         "`POST /conversas/{id_conversa}/mensagens`. Esta rota não duplica "
-        "essa mensagem — usa o `conteudo` recebido apenas como prompt.\n\n"
+        "essa mensagem, usa o `conteudo` recebido apenas como prompt.\n\n"
+        "**Contexto de marca:** se a conversa tem `id_brand_kit` ou `id_projeto`, "
+        "as cores, fontes e descrição do kit e o nome do projeto entram no prompt "
+        "de sistema.\n\n"
         "Erros previstos: **404** conversa inexistente ou de outro usuário, "
-        "**422** conteúdo inválido ou modelo não disponível, **429** excesso de "
-        "solicitações, **502/503/504** erro ou indisponibilidade do provedor."
+        "**422** conteúdo inválido, modelo não disponível ou modelo que não gera "
+        "texto, **429** excesso de solicitações, **502/503/504** erro ou "
+        "indisponibilidade do provedor. Nenhuma mensagem do assistente é gravada "
+        "quando a chamada falha."
     ),
     responses={
         404: {"description": "Conversa não encontrada"},
-        422: {"description": "Conteúdo inválido ou modelo não disponível"},
+        422: {"description": "Conteúdo inválido, modelo não disponível ou sem geração de texto"},
         429: {"description": "Muitas solicitações em pouco tempo"},
         502: {"description": "O provedor de IA retornou erro"},
         503: {"description": "O provedor de IA está indisponível"},
@@ -294,17 +376,37 @@ def gerar_resposta(
     # Garante que a conversa existe e é do usuário logado (404 caso contrário)
     conversa = _obter_conversa_do_dono(db, id_conversa, usuario)
 
-    # Se um modelo foi escolhido no seletor, ele precisa existir e estar ativo
-    if dados.modelo is not None:
-        _obter_modelo_ativo(db, dados.modelo)
+    # Modelo escolhido no seletor ou o padrão do ambiente
+    identificador = dados.modelo or settings.IA_MODELO_PADRAO
+    ferramenta = _obter_modelo_ativo(db, identificador)
 
-    # A chamada ao provedor de IA entra aqui quando o serviço existir.
-    # Hoje services/ tem apenas armazenamento, google_auth, seguranca e token.
-    # Enquanto isso, a rota publica o contrato e responde 503 com mensagem amigável
-    # (RN07). Quando implementar: usar `dados.conteudo` como prompt, gravar a resposta
-    # como Mensagem com papel="assistente", atualizar conversa.data_atualizacao
-    # (igual à rota /mensagens) e devolver GeracaoResposta(mensagem=mensagem).
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="A geração por IA ainda não está habilitada neste ambiente.",
+    # Imagem, vídeo, áudio e edição aparecem no seletor, mas não geram texto.
+    # Recusar aqui evita erro confuso dentro do provedor.
+    if ferramenta.tipo_servico != "Texto":
+        raise ia_modelo_sem_texto()
+
+    # Brand Kit e projeto entram como bloco de sistema; ausência não é erro
+    brand_kit, projeto = _contexto_de_marca(db, conversa, usuario)
+    prompt_sistema = montar_prompt_sistema(conversa, brand_kit, projeto)
+    historico = _historico_para_prompt(db, conversa, dados.conteudo)
+
+    # Toda falha do provedor vira ErroAPI com código estável (RN07) lá dentro.
+    # Se levantar, nada é gravado: a conversa fica só com a pergunta do usuário.
+    texto = gerar_texto(
+        ferramenta.identificador_externo or str(ferramenta.id_ferramenta),
+        prompt_sistema,
+        historico,
     )
+
+    mensagem = Mensagem(
+        id_conversa=conversa.id_conversa,
+        papel="assistente",
+        conteudo=texto,
+    )
+    db.add(mensagem)
+    # Mesma atualização da rota /mensagens, para a conversa subir na lista
+    conversa.data_atualizacao = func.now()
+    db.commit()
+    db.refresh(mensagem)
+
+    return GeracaoResposta(mensagem=MensagemRead.model_validate(mensagem))
