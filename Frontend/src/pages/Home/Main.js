@@ -175,39 +175,39 @@ export default function initLanding() {
 
   // Demo de digitação: só existe na landing (outras páginas reutilizam o init).
   if (typed && caret && rs) {
-  typed.textContent = "";
-  caret.classList.remove("off");
-  rs.textContent = "Esculpindo…";
-  rs.classList.remove("done");
+    typed.textContent = "";
+    caret.classList.remove("off");
+    rs.textContent = "Esculpindo…";
+    rs.classList.remove("done");
 
-  $$(".seq").forEach((e) => e.classList.remove("on"));
+    $$(".seq").forEach((e) => e.classList.remove("on"));
 
-  if (artwork) artwork.hidden = true;
+    if (artwork) artwork.hidden = true;
 
-  if (calm) {
-    typed.textContent = typed.dataset.text;
-    caret.classList.add("off");
-    seq(1);
-    rs.textContent = "Esculpiu por 3 segundos";
-    rs.classList.add("done");
-    revealArtwork();
-  } else {
-    const text = typed.dataset.text;
-    let i = 0;
-
-    const tick = () => {
-      typed.textContent = text.slice(0, ++i);
-
-      if (i < text.length) return later(tick, 12);
-
+    if (calm) {
+      typed.textContent = typed.dataset.text;
       caret.classList.add("off");
+      seq(1);
+      rs.textContent = "Esculpiu por 3 segundos";
+      rs.classList.add("done");
+      revealArtwork();
+    } else {
+      const text = typed.dataset.text;
+      let i = 0;
 
-      later(() => seq(1), 200);
-      later(finish, 1000);
-    };
+      const tick = () => {
+        typed.textContent = text.slice(0, ++i);
 
-    later(tick, 300);
-  }
+        if (i < text.length) return later(tick, 12);
+
+        caret.classList.add("off");
+
+        later(() => seq(1), 200);
+        later(finish, 1000);
+      };
+
+      later(tick, 300);
+    }
   }
 
   const cv = $("#bg"),
@@ -254,7 +254,7 @@ export default function initLanding() {
     const sp = Math.min(
       1,
       scrollY /
-        Math.max(1, document.documentElement.scrollHeight - innerHeight),
+      Math.max(1, document.documentElement.scrollHeight - innerHeight),
     );
 
     cx.globalCompositeOperation = "source-over";
@@ -437,20 +437,6 @@ export default function initLanding() {
 
     on(c, "pointerleave", () => {
       c.style.transform = "";
-    });
-  });
-
-  $$(".mag").forEach((b) => {
-    on(b, "pointermove", (e) => {
-      if (calm || e.pointerType === "touch") return;
-
-      const r = b.getBoundingClientRect();
-
-      b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.22}px,${(e.clientY - r.top - r.height / 2) * 0.3}px)`;
-    });
-
-    on(b, "pointerleave", () => {
-      b.style.transform = "";
     });
   });
 

@@ -32,8 +32,8 @@ export default function SiteFooter({ active }) {
                             <Logo size={28} />
                         </a>
                         <p>
-                            IA criativa para quem constrói campanhas: logos, identidade visual
-                            e peças em uma só conversa.
+                            Logos, branding, artes e campanhas completas,
+                            tudo em um só lugar.
                         </p>
                     </div>
                     {COLUMNS.map(([title, links]) => (

@@ -123,7 +123,7 @@
 }
 
 .cookie-button {
-  min-height: 2.9rem;
+  min-height: 2.6rem;
   padding: 0 1.4rem;
   border-radius: 0.8rem;
   font: inherit;
@@ -131,11 +131,9 @@
   font-weight: 700;
   cursor: pointer;
   transition:
-    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.25s ease,
     background 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.25s ease,
-    background-position 0.5s ease;
+    border-color 0.2s ease;
 }
 
 .cookie-reject {
@@ -167,7 +165,7 @@
 }
 
 .cookie-button:hover {
-  transform: translateY(-2px);
+  transform: scale(1.03);
 }
 
 .cookie-button:active {

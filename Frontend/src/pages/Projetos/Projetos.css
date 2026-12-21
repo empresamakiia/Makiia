@@ -148,8 +148,7 @@
 }
 
 .pj-btn-primary:hover {
-    filter: brightness(1.1);
-    transform: translateY(-1px);
+    transform: scale(1.03);
 }
 
 .pj-btn-ghost {
@@ -160,6 +159,7 @@
 
 .pj-btn-ghost:hover {
     background: var(--pj-surface-2);
+    transform: scale(1.03);
 }
 
 .pj-btn-danger {
@@ -170,6 +170,7 @@
 
 .pj-btn-danger:hover {
     background: #f0546e;
+    transform: scale(1.03);
 }
 
 .pj-shell button:disabled {

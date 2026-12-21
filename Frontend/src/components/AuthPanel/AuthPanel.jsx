@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { photo } from "../../pages/Home/vitrine.js";
 
 /* Painel criativo compartilhado entre Login e Cadastro.
    Os estilos dele ficam em pages/Login/Login.css (o Register.css importa esse arquivo). */
@@ -9,22 +10,22 @@ const PROMPTS = [
     text: "Crie um cartaz de lançamento da churrascaria Braza.",
     brand: "BRAZA",
     tag: "Grande inauguração",
-    grad: "linear-gradient(150deg, #ff8149 0%, #d74688 55%, #7545ff 100%)",
-    colors: ["#7545ff", "#d74688", "#ff8149", "#ffbd4a"],
+    photo: "carne-brasa",
+    colors: ["#1d1410", "#7a3b1e", "#ff8149", "#ffbd4a"],
   },
   {
     text: "Faça a identidade visual de uma cafeteria chamada Lume.",
     brand: "Lume",
     tag: "Café de bairro",
-    grad: "linear-gradient(150deg, #ffbd4a 0%, #ff8149 45%, #3b1d6e 100%)",
-    colors: ["#3b1d6e", "#ff8149", "#ffbd4a", "#f8f5ff"],
+    photo: "cafe-forte",
+    colors: ["#2a120c", "#b85a12", "#e8912d", "#f8f5ff"],
   },
   {
-    text: "Monte um post de Black Friday para a loja Orbita.",
+    text: "Monte um post de Black Friday para a loja de tênis Orbita.",
     brand: "ORBITA",
     tag: "Black Friday −40%",
-    grad: "linear-gradient(150deg, #7545ff 0%, #4b2bd0 50%, #d74688 100%)",
-    colors: ["#08060f", "#7545ff", "#d74688", "#f8f5ff"],
+    photo: "tenis",
+    colors: ["#08060f", "#1f3f8f", "#f0522f", "#d5d6da"],
   },
 ];
 
@@ -130,9 +131,9 @@ function CreativeChat() {
 
         {showResult && (
           <div className="result-row" key={`r-${index}`}>
-            <div className="poster" style={{ background: prompt.grad }}>
-              <span className="poster-shape poster-shape-a"></span>
-              <span className="poster-shape poster-shape-b"></span>
+            <div className="poster">
+              <img className="poster-photo" src={photo(prompt.photo)} alt="" />
+              <span className="poster-shade"></span>
               <span className="poster-shine"></span>
               <small>{prompt.tag}</small>
               <strong>{prompt.brand}</strong>

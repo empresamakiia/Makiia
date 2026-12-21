@@ -134,7 +134,7 @@
 
 .contato-chip:hover {
     border-color: rgba(255, 255, 255, .28);
-    transform: translateY(-1px);
+    transform: scale(1.03);
 }
 
 .contato-chip.is-active {
@@ -147,16 +147,6 @@
 
 .contato-message-field {
     margin-bottom: 24px;
-}
-
-.contato-submit {
-    min-height: 52px;
-    padding: 14px 28px;
-}
-
-.contato-submit span {
-    font-size: 18px;
-    line-height: 1;
 }
 
 .contato-legal {
@@ -243,109 +233,6 @@
     overflow-wrap: anywhere;
 }
 
-.contato-brand-card {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    display: flex;
-    align-items: end;
-    min-height: 220px;
-    padding: 30px;
-    border-radius: 22px;
-    background: linear-gradient(130deg, #6336F5 0%, #A535A9 43%, #D74570 70%, #FF8A4C 100%);
-}
-
-.contato-brand-copy {
-    position: relative;
-    z-index: 2;
-}
-
-.contato-brand-copy>span {
-    display: block;
-    margin-bottom: 10px;
-    font-size: 10px;
-    letter-spacing: .25em;
-    color: rgba(255, 255, 255, .86);
-}
-
-.contato-brand-copy strong {
-    font-size: clamp(24px, 2.45vw, 35px);
-    font-weight: 600;
-    letter-spacing: -.03em;
-    line-height: 1.1;
-}
-
-/* Arte "Uma ideia. Mil formas." (IdeaArt.jsx) */
-.contato-brand-card .idea-art {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    pointer-events: none;
-    z-index: 1;
-}
-
-.contato-brand-card::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    background: linear-gradient(200deg, transparent 45%, rgba(40, 10, 40, .35) 100%);
-}
-
-.idea-orbit {
-    transform-box: view-box;
-    animation: ideaSpin 40s linear infinite;
-}
-
-.idea-core {
-    transform-box: view-box;
-    transition: transform .6s cubic-bezier(.2, .7, .2, 1);
-}
-
-.contato-brand-card:hover .idea-core {
-    transform: scale(1.08) rotate(-8deg);
-}
-
-.contato-brand-card:hover .idea-orbit {
-    animation-duration: 14s;
-}
-
-.idea-twinkle {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: ideaTwinkle 3.2s ease-in-out infinite;
-}
-
-.idea-twinkle--late {
-    animation-delay: 1.6s;
-}
-
-@keyframes ideaSpin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-@keyframes ideaTwinkle {
-    0%, 100% {
-        opacity: .25;
-        transform: scale(.6);
-    }
-
-    50% {
-        opacity: 1;
-        transform: scale(1.15);
-    }
-}
-
-.calm .idea-orbit,
-.calm .idea-twinkle {
-    animation: none;
-}
-
 @media (max-width: 900px) {
     .contato-grid {
         grid-template-columns: 1fr;
@@ -355,10 +242,6 @@
     .contato-side {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-template-rows: none;
-    }
-
-    .contato-brand-card {
-        min-height: 180px;
     }
 }
 
@@ -393,10 +276,6 @@
         padding: 18px;
     }
 
-    .contato-brand-card {
-        min-height: 194px;
-    }
-
     .contato-chip {
         padding: 10px 14px;
     }
@@ -406,15 +285,6 @@
 
     .contato-chip,
     .contato-channel {
-        transition: none;
-    }
-
-    .idea-orbit,
-    .idea-twinkle {
-        animation: none;
-    }
-
-    .idea-core {
         transition: none;
     }
 }
