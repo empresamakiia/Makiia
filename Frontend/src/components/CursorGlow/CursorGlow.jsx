@@ -10,6 +10,7 @@ function CursorGlow() {
 
   useEffect(() => {
     const handleMouseMove = (event) => {
+      if (event.pointerType === "touch") return;
       setPosition({
         x: event.clientX,
         y: event.clientY,
@@ -31,12 +32,12 @@ function CursorGlow() {
       }));
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("pointermove", handleMouseMove);
     document.addEventListener("mouseleave", handleMouseLeave);
     document.addEventListener("mouseenter", handleMouseEnter);
 
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("pointermove", handleMouseMove);
       document.removeEventListener("mouseleave", handleMouseLeave);
       document.removeEventListener("mouseenter", handleMouseEnter);
     };

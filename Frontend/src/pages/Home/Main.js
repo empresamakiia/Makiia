@@ -294,7 +294,8 @@ export default function initLanding() {
     if (fine) {
       cX += (tX - cX) * 0.12;
       cY += (tY - cY) * 0.12;
-      cur.style.transform = `translate(${cX}px,${cY}px)`;
+      cur.style.setProperty("--x", `${cX}px`);
+      cur.style.setProperty("--y", `${cY}px`);
     }
   }
 
@@ -313,6 +314,8 @@ export default function initLanding() {
     window,
     "pointermove",
     (e) => {
+      // Só o mouse: alguns celulares (com caneta) dizem ter ponteiro preciso.
+      if (e.pointerType === "touch") return;
       tx = e.clientX / innerWidth;
       ty = e.clientY / innerHeight;
       tX = e.clientX;
